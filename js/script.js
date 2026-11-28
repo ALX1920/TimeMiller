@@ -3,7 +3,10 @@
 // =========================================================
 
 // --- CONFIG ---
-const START_DATE = new Date("2014-11-07T00:00:00");
+// Fecha fija con offset explícito (hora del centro de México) para que todos
+// los visitantes vean el mismo tiempo, sin importar su zona horaria.
+const START_DATE = new Date("2014-11-07T00:00:00-06:00");
+const START_TIME_ZONE = "America/Mexico_City";
 const MILLER_RATIO_MS = 7 * 365 * 24 * 60 * 60 * 1000; // ms en la Tierra por 1 hora en Miller
 
 // URL del backend del contador de visitas (Django).
@@ -21,17 +24,13 @@ const UNIT_LABELS = {
 };
 
 // --- CÁLCULO DE TIEMPO ---
-function breakDownTime(ms) {
-  let totalSeconds = Math.floor(ms / 1000);
 
-  const totalDays = Math.floor(totalSeconds / 86400);
+// Descompone un resto en ms (< 1 mes) en días, horas, minutos y segundos.
+function splitDayTime(ms) {
+  let totalSeconds = Math.max(0, Math.floor(ms / 1000));
+
+  const days = Math.floor(totalSeconds / 86400);
   totalSeconds %= 86400;
-
-  const years = Math.floor(totalDays / 365);
-  const remainingDays = totalDays % 365;
-
-  const months = Math.floor(remainingDays / 30);
-  const days = remainingDays % 30;
 
   const hours = Math.floor(totalSeconds / 3600);
   totalSeconds %= 3600;
@@ -39,7 +38,50 @@ function breakDownTime(ms) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
 
-  return { years, months, days, hours, minutes, seconds };
+  return { days, hours, minutes, seconds };
+}
+
+// Suma meses de calendario en UTC. START_DATE cae en día 7, así que nunca
+// hay desbordamiento de fin de mes (31 → día 1 del mes siguiente).
+function addUTCMonths(date, months) {
+  const result = new Date(date.getTime());
+  result.setUTCMonth(result.getUTCMonth() + months);
+  return result;
+}
+
+// Diferencia de calendario real entre dos fechas: respeta años bisiestos y
+// la duración real de cada mes (en vez de aproximar 365 y 30 días).
+function calendarDiff(start, end) {
+  let totalMonths =
+    (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (end.getUTCMonth() - start.getUTCMonth());
+
+  let anchor = addUTCMonths(start, totalMonths);
+  if (anchor > end) {
+    totalMonths -= 1;
+    anchor = addUTCMonths(start, totalMonths);
+  }
+
+  return {
+    years: Math.floor(totalMonths / 12),
+    months: totalMonths % 12,
+    ...splitDayTime(end - anchor),
+  };
+}
+
+// Descompone una duración (sin fecha de calendario asociada), usada para
+// el tiempo de Miller. Usa el año juliano (365.25 días) y meses de 1/12 de
+// año, así los meses siempre quedan en 0–11 y los días en 0–30.
+const MS_PER_YEAR = 365.25 * 86400 * 1000;
+const MS_PER_MONTH = MS_PER_YEAR / 12;
+
+function breakDownDuration(ms) {
+  const safeMs = Math.max(0, ms);
+  const years = Math.floor(safeMs / MS_PER_YEAR);
+  const afterYears = safeMs - years * MS_PER_YEAR;
+  const months = Math.floor(afterYears / MS_PER_MONTH);
+
+  return { years, months, ...splitDayTime(afterYears - months * MS_PER_MONTH) };
 }
 
 // --- RENDER DEL PANEL TIPO HUD ---
@@ -91,21 +133,24 @@ function updateTime() {
   const now = new Date();
 
   const earthElapsedMs = now - START_DATE;
-  renderTimeGrid("earth-time", breakDownTime(earthElapsedMs));
+  renderTimeGrid("earth-time", calendarDiff(START_DATE, now));
 
   const millerElapsedHours = earthElapsedMs / MILLER_RATIO_MS;
   const millerElapsedMs = millerElapsedHours * 60 * 60 * 1000;
-  renderTimeGrid("miller-time", breakDownTime(millerElapsedMs));
+  renderTimeGrid("miller-time", breakDownDuration(millerElapsedMs));
 
   const startDateEl = document.getElementById("start-date");
   const currentDateEl = document.getElementById("current-date");
   const infoTextEl = document.getElementById("info-text");
 
-  if (startDateEl) startDateEl.textContent = START_DATE.toLocaleString("es-MX");
+  const startLabel =
+    START_DATE.toLocaleString("es-MX", { timeZone: START_TIME_ZONE }) + " (CDMX)";
+
+  if (startDateEl) startDateEl.textContent = startLabel;
   if (currentDateEl) currentDateEl.textContent = now.toLocaleString("es-MX");
   if (infoTextEl) {
     infoTextEl.textContent =
-      `El tiempo corre desde el ${START_DATE.toLocaleString("es-MX")}, ` +
+      `El tiempo corre desde el ${startLabel}, ` +
       `bajo la regla de que 1 hora en Miller equivale a 7 años en la Tierra.`;
   }
 }

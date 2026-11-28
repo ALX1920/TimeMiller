@@ -2,12 +2,12 @@
 # para el día que quiera mis propias estadísticas en vez del badge externo.
 
 import hashlib
-from datetime import date
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
@@ -44,8 +44,13 @@ def register_visit(request):
     el total, pero igual devuelvo el total actual.
     """
     ip_hash = _hash_ip(_client_ip(request))
-    today = date.today()
+    # localdate() respeta TIME_ZONE; date.today() usaría la hora del servidor (UTC en Docker).
+    today = timezone.localdate()
     counted = False
+
+    # Me aseguro de que exista la fila del contador ANTES del update; si no,
+    # la primera visita actualizaría 0 filas y se perdería.
+    VisitCounter.get_solo()
 
     try:
         with transaction.atomic():

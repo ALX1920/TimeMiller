@@ -1,7 +1,7 @@
 """
 Configuración de Django para timemiller_backend.
 
-NOTA MÍA: este backend no está desplegado ni en uso todavía. Por ahora el
+NOTA: este backend no está desplegado ni en uso todavía. Por ahora el
 contador de visitas de TimeMiller lo resuelvo con un badge externo (ver
 index.html). Dejo este backend armado y probado para el día que quiera
 tener mis propias estadísticas de visitas sin depender de un tercero.
