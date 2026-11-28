@@ -75,5 +75,9 @@ python3 -m http.server 8000
 
 ## Licencia
 
-Uso personal y educativo. Proyecto de fans, sin afiliación con Warner Bros.
-ni con la producción de _Interstellar_.
+El código se publica bajo la [licencia MIT](LICENSE).
+
+Proyecto de fans, sin afiliación con Warner Bros., Paramount ni con la
+producción de _Interstellar_. El nombre de la película y sus marcas pertenecen
+a sus respectivos dueños; la licencia MIT cubre solo el código de este
+repositorio.
