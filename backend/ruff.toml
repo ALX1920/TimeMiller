@@ -1,0 +1,12 @@
+target-version = "py312"
+line-length = 100
+extend-exclude = ["migrations"]
+
+[lint]
+# E/W: estilo PEP 8 · F: errores (imports sin usar, nombres indefinidos)
+# I: orden de imports · B: bugs comunes · UP: sintaxis moderna · DJ: Django · S: seguridad
+select = ["E", "W", "F", "I", "B", "UP", "DJ", "S"]
+
+[lint.per-file-ignores]
+# assert y valores de prueba son normales en los tests
+"*/tests.py" = ["S101", "S105", "S106"]

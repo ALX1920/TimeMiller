@@ -1,0 +1,23 @@
+# --- Sistema / editores ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# --- Secretos ---
+.env
+.env.*
+!.env.example
+
+# --- Python / Django ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.sqlite3
+backend/data/
+backend/staticfiles/
+.ruff_cache/
+
+# --- Node (solo herramientas de formato) ---
+node_modules/
