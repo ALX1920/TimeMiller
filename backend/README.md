@@ -82,3 +82,26 @@ export DJANGO_DEBUG=True
 python manage.py migrate
 python manage.py runserver
 ```
+
+## Mantenimiento
+
+- **Healthcheck:** `GET /api/visits/health/` devuelve `{"status": "ok"}` si la app y la base de datos responden. Docker lo usa para marcar el contenedor como `healthy` (requiere `localhost` en `DJANGO_ALLOWED_HOSTS`).
+- **Limpieza de registros:** los hashes de IP solo se necesitan para el conteo diario, así que conviene borrar los viejos de vez en cuando (por ejemplo, con un cron mensual). El total acumulado no se toca:
+
+  ```bash
+  docker compose exec web python manage.py purge_visit_logs --dry-run   # ver cuántos borraría
+  docker compose exec web python manage.py purge_visit_logs --days 90
+  ```
+
+- **Puerto:** `docker-compose.yml` publica el 8000 solo en `127.0.0.1`; el tráfico de internet entra por el reverse proxy con HTTPS.
+- **Usuario sin root:** el contenedor corre como `app` (uid 1000). Si alguna vez se creó el volumen `visits_data` con una versión anterior (como root), hay que corregir permisos una vez: `docker compose run --rm --user root web chown -R app:app /app/data`.
+
+## Calidad
+
+```bash
+pip install ruff
+ruff check . && ruff format --check .
+python manage.py test
+```
+
+El CI de GitHub Actions (`.github/workflows/ci.yml`) corre lo mismo en cada push y pull request.

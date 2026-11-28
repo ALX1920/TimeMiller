@@ -4,7 +4,7 @@
 import hashlib
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.models import F
 from django.http import JsonResponse
 from django.utils import timezone
@@ -19,13 +19,24 @@ def _client_ip(request):
     forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
     if forwarded_for:
         return forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "0.0.0.0")
+    return request.META.get("REMOTE_ADDR", "0.0.0.0")  # noqa: S104 — IP por defecto, no un bind
 
 
 def _hash_ip(ip_address):
     """Anonimizo la IP: nunca la guardo en texto plano, solo su hash con sal."""
-    salted = f"{settings.VISIT_SALT}:{ip_address}".encode("utf-8")
+    salted = f"{settings.VISIT_SALT}:{ip_address}".encode()
     return hashlib.sha256(salted).hexdigest()
+
+
+@require_http_methods(["GET"])
+def health(request):
+    """Healthcheck para Docker/monitoreo: confirma que la app y la base de datos responden."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except DatabaseError:
+        return JsonResponse({"status": "error"}, status=503)
+    return JsonResponse({"status": "ok"})
 
 
 @require_http_methods(["GET"])

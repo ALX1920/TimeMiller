@@ -4,3 +4,7 @@ __pycache__/
 data/
 staticfiles/
 .git/
+.venv/
+venv/
+.ruff_cache/
+*.sqlite3
