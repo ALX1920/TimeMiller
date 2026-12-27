@@ -23,11 +23,11 @@ class VisitCounter(models.Model):
 class VisitLog(models.Model):
     """
     Guardo aquí un registro por visitante único al día, identificado con un
-    hash de su IP (nunca guardo la IP real). Me sirve para no contar dos
+    hash de su IP y la fecha (nunca guardo la IP real). Me sirve para no contar dos
     veces a la misma persona el mismo día si recarga la página.
     """
 
-    ip_hash = models.CharField(max_length=64, db_index=True)
+    ip_hash = models.CharField(max_length=64)
     date = models.DateField(db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

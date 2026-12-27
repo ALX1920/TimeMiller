@@ -2,9 +2,10 @@
 # para el día que quiera mis propias estadísticas en vez del badge externo.
 
 import hashlib
+import hmac
 
 from django.conf import settings
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import F
 from django.http import JsonResponse
 from django.utils import timezone
@@ -15,17 +16,28 @@ from .models import VisitCounter, VisitLog
 
 
 def _client_ip(request):
-    """Obtengo la IP del visitante, considerando que puede haber un proxy/reverse-proxy delante."""
-    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR", "0.0.0.0")  # noqa: S104 — IP por defecto, no un bind
+    """
+    Obtengo la IP del visitante.
+
+    Cada proxy agrega al final de X-Forwarded-For la IP que se conectó a él, así
+    que solo son fiables las últimas TRUSTED_PROXY_COUNT entradas; las
+    anteriores las puede inventar el visitante para inflar el contador.
+    """
+    proxies = settings.TRUSTED_PROXY_COUNT
+    if proxies > 0:
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")
+        if len(forwarded) >= proxies and (ip_address := forwarded[-proxies].strip()):
+            return ip_address
+    return request.META.get("REMOTE_ADDR", "")
 
 
-def _hash_ip(ip_address):
-    """Anonimizo la IP: nunca la guardo en texto plano, solo su hash con sal."""
-    salted = f"{settings.VISIT_SALT}:{ip_address}".encode()
-    return hashlib.sha256(salted).hexdigest()
+def _visitor_hash(ip_address, day):
+    """
+    Anonimizo la IP: nunca la guardo en texto plano. Incluyo la fecha para que
+    el hash cambie cada día y no se pueda seguir a nadie de un día a otro.
+    """
+    message = f"{day.isoformat()}:{ip_address}".encode()
+    return hmac.new(settings.VISIT_SALT.encode(), message, hashlib.sha256).hexdigest()
 
 
 @require_http_methods(["GET"])
@@ -42,8 +54,7 @@ def health(request):
 @require_http_methods(["GET"])
 def get_visits(request):
     """Consulto el total sin incrementar el contador."""
-    counter = VisitCounter.get_solo()
-    return JsonResponse({"visits": counter.total})
+    return JsonResponse({"visits": VisitCounter.get_solo().total})
 
 
 @csrf_exempt
@@ -54,23 +65,18 @@ def register_visit(request):
     día por IP (hasheada); si recarga la página el mismo día no incremento
     el total, pero igual devuelvo el total actual.
     """
-    ip_hash = _hash_ip(_client_ip(request))
     # localdate() respeta TIME_ZONE; date.today() usaría la hora del servidor (UTC en Docker).
     today = timezone.localdate()
-    counted = False
+    ip_hash = _visitor_hash(_client_ip(request), today)
 
-    # Me aseguro de que exista la fila del contador ANTES del update; si no,
-    # la primera visita actualizaría 0 filas y se perdería.
-    VisitCounter.get_solo()
+    # Todo en una transacción: o se guardan el registro y el total, o ninguno.
+    with transaction.atomic():
+        counter = VisitCounter.get_solo()
+        _, counted = VisitLog.objects.get_or_create(ip_hash=ip_hash, date=today)
+        if counted:
+            VisitCounter.objects.filter(pk=counter.pk).update(
+                total=F("total") + 1, updated_at=timezone.now()
+            )
+            counter.refresh_from_db()
 
-    try:
-        with transaction.atomic():
-            VisitLog.objects.create(ip_hash=ip_hash, date=today)
-            VisitCounter.objects.filter(pk=1).update(total=F("total") + 1)
-            counted = True
-    except IntegrityError:
-        # Ya tengo un registro de esta IP hoy: no lo incremento de nuevo.
-        pass
-
-    counter = VisitCounter.get_solo()
     return JsonResponse({"visits": counter.total, "counted": counted})

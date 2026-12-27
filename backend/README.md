@@ -51,7 +51,7 @@ Si activo este backend, lo cambiaría por un pequeño `fetch` en `js/script.js` 
 POST /api/visits/register/
 ```
 
-al cargar la página y pinte el número que me devuelva.
+al cargar la página y pinte el número que me devuelva. También tendría que agregar `connect-src https://api.mi-dominio.dev` a la Content-Security-Policy de `index.html`; si no, el navegador bloquea la petición.
 
 Es el mismo patrón que ya usé la primera vez que armé esto — lo dejo apuntado aquí para no tener que pensarlo de nuevo.
 
@@ -65,7 +65,10 @@ docker compose exec web python manage.py createsuperuser
 
 - Cambio `DJANGO_SECRET_KEY` y `VISIT_SALT` antes de desplegar — los valores de ejemplo son solo para desarrollo local.
 - `CORS_ALLOWED_ORIGINS` debe ser el dominio exacto de mi frontend; si no coincide, el navegador bloquea las peticiones (error de CORS en consola, no un 500).
-- No guardo ninguna IP en texto plano, solo un hash SHA-256 con sal.
+- No guardo ninguna IP en texto plano, solo un hash HMAC-SHA-256 con sal que cambia cada día.
+- La app no arranca con `DJANGO_DEBUG=False` si faltan `DJANGO_SECRET_KEY` o `VISIT_SALT`, o si siguen con el valor de ejemplo.
+- `TRUSTED_PROXY_COUNT` debe coincidir con los proxies que tengo delante (Caddy/Nginx = 1). Si es mayor que los reales, se puede falsificar la IP; si es 0 detrás de un proxy, todas las visitas parecen la misma.
+- Cuando HTTPS funcione, activo `DJANGO_SECURE=True` y después subo `DJANGO_HSTS_SECONDS` poco a poco.
 
 ## Desarrollo local sin Docker
 
@@ -100,6 +103,7 @@ python manage.py runserver
 
 ```bash
 pip install ruff
+export DJANGO_DEBUG=True   # permite correr sin .env
 ruff check . && ruff format --check .
 python manage.py test
 ```

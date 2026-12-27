@@ -13,6 +13,8 @@ Leo todo lo sensible o dependiente del entorno desde variables de entorno
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -29,12 +31,31 @@ def env_list(name, default=""):
 
 
 # --- Seguridad básica ---
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "changeme-dev-secret-do-not-use-in-production")
 DEBUG = env_bool("DJANGO_DEBUG", False)
+
+
+def env_secret(name):
+    """Con DEBUG acepto un valor de relleno; en producción prefiero no arrancar sin secreto real."""
+    value = os.environ.get(name, "")
+    if value and not value.startswith("changeme"):
+        return value
+    if DEBUG:
+        return f"insecure-dev-only-{name}"
+    raise ImproperlyConfigured(
+        f"Falta {name} (o sigue con el valor de ejemplo). Defínela en .env, "
+        "o usa DJANGO_DEBUG=True si estás en desarrollo local."
+    )
+
+
+SECRET_KEY = env_secret("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 # Uso esta sal para anonimizar IPs antes de guardarlas (nunca guardo la IP en texto plano)
-VISIT_SALT = os.environ.get("VISIT_SALT", "changeme-salt")
+VISIT_SALT = env_secret("VISIT_SALT")
+
+# Cuántos reverse proxies propios hay delante (0 = ninguno). Solo confío en las
+# cabeceras X-Forwarded-* si hay alguno: sin proxy, las escribe el visitante.
+TRUSTED_PROXY_COUNT = int(os.environ.get("TRUSTED_PROXY_COUNT", "0"))
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -49,6 +70,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Sirve los estáticos de /admin/, que gunicorn no sirve con DEBUG=False
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -85,6 +108,9 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.environ.get("DJANGO_DB_PATH", str(BASE_DIR / "data" / "db.sqlite3")),
+        # Con 2 workers puede haber escrituras simultáneas: espero mi turno en
+        # vez de fallar con "database is locked".
+        "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
     }
 }
 
@@ -119,5 +145,17 @@ CORS_ALLOWED_ORIGINS = env_list(
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
 
-# Por si en el futuro pongo esto detrás de un proxy (nginx/Caddy) que termina TLS
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# --- HTTPS ---
+# El proxy (nginx/Caddy) termina TLS y me avisa con X-Forwarded-Proto
+if TRUSTED_PROXY_COUNT > 0:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Lo activo cuando HTTPS ya funcione; antes provocaría redirecciones infinitas
+DJANGO_SECURE = env_bool("DJANGO_SECURE", False)
+SECURE_SSL_REDIRECT = DJANGO_SECURE
+SESSION_COOKIE_SECURE = DJANGO_SECURE
+CSRF_COOKIE_SECURE = DJANGO_SECURE
+# El healthcheck de Docker entra por HTTP desde dentro del contenedor
+SECURE_REDIRECT_EXEMPT = [r"^api/visits/health/$"]
+# Los navegadores recuerdan HSTS: subirlo poco a poco (3600 → 31536000)
+SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0"))

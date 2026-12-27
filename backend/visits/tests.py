@@ -1,18 +1,21 @@
 from datetime import timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import VisitCounter, VisitLog
 
 
+@override_settings(TRUSTED_PROXY_COUNT=0, SECURE_SSL_REDIRECT=False)
 class RegisterVisitTests(TestCase):
-    def register(self, ip="203.0.113.10"):
-        return self.client.post(reverse("visits:register_visit"), REMOTE_ADDR=ip)
+    def register(self, ip="203.0.113.10", forwarded_for=None):
+        extra = {"HTTP_X_FORWARDED_FOR": forwarded_for} if forwarded_for else {}
+        return self.client.post(reverse("visits:register_visit"), REMOTE_ADDR=ip, **extra)
 
     def test_first_visit_is_counted_with_empty_db(self):
         self.assertFalse(VisitCounter.objects.exists())
@@ -45,6 +48,35 @@ class RegisterVisitTests(TestCase):
         response = self.client.get(reverse("visits:register_visit"))
 
         self.assertEqual(response.status_code, 405)
+
+    def test_same_ip_next_day_is_counted_with_another_hash(self):
+        self.register()
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        with patch("visits.views.timezone.localdate", return_value=tomorrow):
+            response = self.register()
+
+        self.assertEqual(response.json(), {"visits": 2, "counted": True})
+        self.assertEqual(VisitLog.objects.values("ip_hash").distinct().count(), 2)
+
+    def test_forwarded_for_is_ignored_without_proxy(self):
+        for fake in ("198.51.100.1", "198.51.100.2"):
+            response = self.register(forwarded_for=fake)
+
+        self.assertEqual(response.json()["visits"], 1)
+
+    @override_settings(TRUSTED_PROXY_COUNT=1)
+    def test_forwarded_for_cannot_be_spoofed_behind_proxy(self):
+        for fake in ("198.51.100.1", "198.51.100.2"):
+            response = self.register(forwarded_for=f"{fake}, 203.0.113.50")
+
+        self.assertEqual(response.json()["visits"], 1)
+
+    @override_settings(TRUSTED_PROXY_COUNT=1)
+    def test_visitors_behind_proxy_are_distinguished(self):
+        self.register(forwarded_for="203.0.113.50")
+        response = self.register(forwarded_for="203.0.113.51")
+
+        self.assertEqual(response.json()["visits"], 2)
 
 
 class GetVisitsTests(TestCase):
