@@ -50,12 +50,29 @@ jobs:
         run: python manage.py check --deploy --fail-level ERROR
 
   frontend:
-    name: Frontend (sintaxis JS)
+    name: Frontend (tests JS)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Verificar sintaxis de script.js
-        run: node --check js/script.js
+      - name: Verificar sintaxis
+        run: for f in js/*.js; do node --check "$f" || exit 1; done
+      - name: Tests del cálculo de tiempo
+        run: node --test tests/*.test.js
+
+  docker:
+    name: Imagen de Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir, arrancar y consultar el healthcheck
+        working-directory: backend
+        run: |
+          docker build -t timemiller-backend .
+          docker run -d --name web -p 8000:8000 \
+            -e DJANGO_SECRET_KEY=ci-only-secret-key-not-used-anywhere-else-0123456789abcdef \
+            -e VISIT_SALT=ci-only-salt timemiller-backend
+          curl --fail --retry 15 --retry-delay 2 --retry-all-errors http://localhost:8000/api/visits/health/ \
+            || { docker logs web; exit 1; }

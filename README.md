@@ -18,6 +18,9 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 - Reloj en vivo del tiempo equivalente en Miller
 - Actualización automática, sin recargar
 - Panel tipo HUD/telemetría de nave para mostrar los tiempos
+- Sonido ambiental original, sintetizado en el navegador (apagado por defecto)
+- Partículas, oleaje y dígitos animados, con botón para detenerlos; respeta
+  `prefers-reduced-motion`
 - Contador de visitantes activo por defecto (badge externo, sin backend propio)
 - Diseño 100% original, sin imágenes ni audio oficiales de la película
 
@@ -27,7 +30,13 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 timemiller/
 ├── index.html
 ├── js/
-│   └── script.js
+│   ├── time.js                  # cálculo de tiempo (funciones puras)
+│   ├── blackhole.js             # gas de Gargantúa en movimiento (WebGL)
+│   ├── motion.js                # partículas, oleaje y botón de movimiento
+│   ├── sound.js                 # sonido ambiental sintetizado
+│   └── script.js                # interfaz del reloj
+├── tests/
+│   └── time.test.js             # tests del cálculo de tiempo
 ├── styles/
 │   ├── main.css                 # conecta todos los componentes
 │   └── components/
@@ -37,9 +46,11 @@ timemiller/
 │       ├── secciones.css
 │       ├── reloj.css
 │       ├── footer.css
-│       └── utilidades.css
+│       └── movimiento.css
 ├── img/
-│   └── gargantua.png
+│   ├── gargantua.png            # original
+│   ├── gargantua.webp           # fondo del sitio (versión ligera)
+│   └── og-image.jpg             # imagen al compartir el link
 ├── backend/                       # backend del contador — pendiente, no en uso (ver Nota en su README)
 │   ├── manage.py
 │   ├── requirements.txt
@@ -71,6 +82,12 @@ con cualquier servidor simple:
 
 ```bash
 python3 -m http.server 8000
+```
+
+Tests del cálculo de tiempo (solo necesitan Node, sin dependencias):
+
+```bash
+node --test tests/*.test.js
 ```
 
 ## Licencia

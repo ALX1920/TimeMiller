@@ -1,18 +1,8 @@
 // =========================================================
-// TimeMiller — lógica del reloj de dilatación temporal
+// TimeMiller — interfaz del reloj (los cálculos están en time.js)
 // =========================================================
 
-// --- CONFIG ---
-// Fecha fija con offset explícito (hora del centro de México) para que todos
-// los visitantes vean el mismo tiempo, sin importar su zona horaria.
-const START_DATE = new Date("2014-11-07T00:00:00-06:00");
 const START_TIME_ZONE = "America/Mexico_City";
-const MILLER_RATIO_MS = 7 * 365 * 24 * 60 * 60 * 1000; // ms en la Tierra por 1 hora en Miller
-
-// URL del backend del contador de visitas (Django).
-// Se deja vacío ("") para desactivar el contador sin tocar más código.
-// Ejemplo: "https://api.tu-dominio.dev"
-const VISITS_API_BASE = "";
 
 const UNIT_LABELS = {
   years: "años",
@@ -23,138 +13,92 @@ const UNIT_LABELS = {
   seconds: "seg",
 };
 
-// --- CÁLCULO DE TIEMPO ---
+const pad = (value, length = 2) => String(value).padStart(length, "0");
 
-// Descompone un resto en ms (< 1 mes) en días, horas, minutos y segundos.
-function splitDayTime(ms) {
-  let totalSeconds = Math.max(0, Math.floor(ms / 1000));
-
-  const days = Math.floor(totalSeconds / 86400);
-  totalSeconds %= 86400;
-
-  const hours = Math.floor(totalSeconds / 3600);
-  totalSeconds %= 3600;
-
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-
-  return { days, hours, minutes, seconds };
+function createSpan(className, text = "") {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
 }
 
-// Suma meses de calendario en UTC. START_DATE cae en día 7, así que nunca
-// hay desbordamiento de fin de mes (31 → día 1 del mes siguiente).
-function addUTCMonths(date, months) {
-  const result = new Date(date.getTime());
-  result.setUTCMonth(result.getUTCMonth() + months);
-  return result;
-}
+// Cambia un valor solo si es distinto, con un pequeño giro si el movimiento
+// está activado (la clase "motion" la controla motion.js).
+function setValue(element, node, text) {
+  const previous = node.textContent;
+  if (previous === text) return;
+  node.textContent = text;
 
-// Diferencia de calendario real entre dos fechas: respeta años bisiestos y
-// la duración real de cada mes (en vez de aproximar 365 y 30 días).
-function calendarDiff(start, end) {
-  let totalMonths =
-    (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
-    (end.getUTCMonth() - start.getUTCMonth());
-
-  let anchor = addUTCMonths(start, totalMonths);
-  if (anchor > end) {
-    totalMonths -= 1;
-    anchor = addUTCMonths(start, totalMonths);
+  if (previous && document.documentElement.classList.contains("motion")) {
+    element.animate(
+      [
+        { transform: "translateY(-35%)", opacity: 0.2 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: 260, easing: "ease-out" },
+    );
   }
-
-  return {
-    years: Math.floor(totalMonths / 12),
-    months: totalMonths % 12,
-    ...splitDayTime(end - anchor),
-  };
 }
 
-// Descompone una duración (sin fecha de calendario asociada), usada para
-// el tiempo de Miller. Usa el año juliano (365.25 días) y meses de 1/12 de
-// año, así los meses siempre quedan en 0–11 y los días en 0–30.
-const MS_PER_YEAR = 365.25 * 86400 * 1000;
-const MS_PER_MONTH = MS_PER_YEAR / 12;
-
-function breakDownDuration(ms) {
-  const safeMs = Math.max(0, ms);
-  const years = Math.floor(safeMs / MS_PER_YEAR);
-  const afterYears = safeMs - years * MS_PER_YEAR;
-  const months = Math.floor(afterYears / MS_PER_MONTH);
-
-  return { years, months, ...splitDayTime(afterYears - months * MS_PER_MONTH) };
-}
-
-// --- RENDER DEL PANEL TIPO HUD ---
-function renderTimeGrid(containerId, timeObj) {
+// Crea las celdas una sola vez y devuelve el elemento del valor de cada
+// unidad; después, en cada segundo, solo cambia el texto.
+function createTimeGrid(containerId, units) {
   const container = document.getElementById(containerId);
-  if (!container) return;
+  const values = {};
 
-  container.innerHTML = Object.entries(timeObj)
-    .map(([unit, value]) => `
-      <div class="time-unit">
-        <span class="time-unit__value">${String(value).padStart(2, "0")}</span>
-        <span class="time-unit__label">${UNIT_LABELS[unit] ?? unit}</span>
-      </div>
-    `)
-    .join("");
-}
-
-// --- CONTADOR DE VISITAS (backend Django, opcional) ---
-async function initVisitCounter() {
-  const badge = document.getElementById("visits");
-  const countEl = document.getElementById("visits-count");
-  if (!VISITS_API_BASE || !badge || !countEl) return;
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4000);
-
-  try {
-    const response = await fetch(`${VISITS_API_BASE}/api/visits/register/`, {
-      method: "POST",
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-    const data = await response.json();
-    countEl.textContent = data.visits.toLocaleString("es-MX");
-    badge.hidden = false;
-  } catch (err) {
-    // Si el backend no está disponible, no mostramos el contador
-    // en vez de romper la página.
-    console.debug("Contador de visitas no disponible:", err.message);
-    badge.hidden = true;
-  } finally {
-    clearTimeout(timeout);
+  for (const unit of units) {
+    const cell = document.createElement("div");
+    cell.className = "time-unit";
+    values[unit] = createSpan("time-unit__value");
+    cell.append(values[unit], createSpan("time-unit__label", UNIT_LABELS[unit]));
+    container.append(cell);
   }
+
+  return values;
 }
 
-// --- LOOP PRINCIPAL ---
-function updateTime() {
+const earthValues = createTimeGrid("earth-time", Object.keys(UNIT_LABELS));
+const millerValues = createTimeGrid("miller-time", ["hours", "minutes", "seconds"]);
+
+// Los decimales van en su propio elemento, más pequeño, junto a los segundos.
+const millerSeconds = document.createTextNode("");
+const millerFraction = createSpan("time-unit__fraction");
+millerValues.seconds.append(millerSeconds, millerFraction);
+
+const currentDateEl = document.getElementById("current-date");
+
+function renderStaticInfo() {
+  const startLabel = `${START_DATE.toLocaleString("es-MX", { timeZone: START_TIME_ZONE })} (CDMX)`;
+
+  document.getElementById("start-date").textContent = startLabel;
+  document.getElementById("info-text").textContent =
+    `El tiempo corre desde el ${startLabel}, bajo la regla de que 1 hora en Miller ` +
+    `equivale a 7 años en la Tierra. Un segundo allá dura unas 17 horas aquí.`;
+}
+
+function updateClock() {
   const now = new Date();
 
-  const earthElapsedMs = now - START_DATE;
-  renderTimeGrid("earth-time", calendarDiff(START_DATE, now));
-
-  const millerElapsedHours = earthElapsedMs / MILLER_RATIO_MS;
-  const millerElapsedMs = millerElapsedHours * 60 * 60 * 1000;
-  renderTimeGrid("miller-time", breakDownDuration(millerElapsedMs));
-
-  const startDateEl = document.getElementById("start-date");
-  const currentDateEl = document.getElementById("current-date");
-  const infoTextEl = document.getElementById("info-text");
-
-  const startLabel =
-    START_DATE.toLocaleString("es-MX", { timeZone: START_TIME_ZONE }) + " (CDMX)";
-
-  if (startDateEl) startDateEl.textContent = startLabel;
-  if (currentDateEl) currentDateEl.textContent = now.toLocaleString("es-MX");
-  if (infoTextEl) {
-    infoTextEl.textContent =
-      `El tiempo corre desde el ${startLabel}, ` +
-      `bajo la regla de que 1 hora en Miller equivale a 7 años en la Tierra.`;
+  const earth = calendarDiff(START_DATE, now);
+  for (const [unit, element] of Object.entries(earthValues)) {
+    setValue(element, element, pad(earth[unit]));
   }
+
+  const miller = toMillerTime(now - START_DATE);
+  setValue(millerValues.hours, millerValues.hours, pad(miller.hours));
+  setValue(millerValues.minutes, millerValues.minutes, pad(miller.minutes));
+  setValue(millerValues.seconds, millerSeconds, pad(miller.seconds));
+  millerFraction.textContent = `.${pad(miller.fraction, 5)}`;
+
+  currentDateEl.textContent = now.toLocaleString("es-MX");
+
+  // sound.js escucha este aviso para sonar en sincronía con el reloj
+  window.dispatchEvent(new Event("timemiller:tick"));
+
+  // Me alineo con el siguiente cambio de segundo; un setInterval fijo se va
+  // desfasando y termina saltándose segundos.
+  setTimeout(updateClock, 1000 - (Date.now() % 1000));
 }
 
-setInterval(updateTime, 1000);
-updateTime();
-initVisitCounter();
+renderStaticInfo();
+updateClock();

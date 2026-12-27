@@ -1,0 +1,141 @@
+/* Movimiento y controles. Todo cuelga de la clase "motion" en <html>, que
+   pone motion.js según el botón o la preferencia del sistema
+   (prefers-reduced-motion). Sin esa clase, la página queda quieta. */
+
+/* Qué parte horizontal de la imagen se ve cuando no cabe entera. En vertical
+   me acerco al agujero negro, que está a la derecha. También lo lee motion.js. */
+:root {
+  --focus: 50%;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --focus: 74%;
+  }
+}
+
+/* Dos capas con el mismo encuadre: la imagen fija y, encima, el canvas que la
+   dibuja con el gas en movimiento. Son más grandes que la pantalla para poder
+   desplazarlas sin enseñar los bordes. */
+body::before,
+.black-hole {
+  position: fixed;
+  top: -4%;
+  left: -4%;
+  width: 108%;
+  height: 108%;
+  pointer-events: none;
+}
+
+body::before {
+  content: "";
+  z-index: -3;
+  background: url("../../img/gargantua.webp") var(--focus) center / cover no-repeat;
+}
+
+.black-hole {
+  z-index: -2;
+  max-width: none;
+  object-fit: cover;
+  object-position: var(--focus) center;
+}
+
+.space {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* Degradado oscuro sobre la imagen para que el texto tenga contraste real */
+  background: linear-gradient(
+    180deg,
+    rgba(6, 7, 12, 0.82) 0%,
+    rgba(6, 7, 12, 0.6) 40%,
+    rgba(6, 7, 12, 0.9) 100%
+  );
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.control {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(12, 14, 22, 0.6);
+  color: #cbd3e1;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.control:hover {
+  border-color: #ffd27f;
+}
+
+.control[aria-pressed="true"] {
+  border-color: #ff9f43;
+  color: #ffd27f;
+}
+
+.control::after {
+  content: ": no";
+}
+
+.control[aria-pressed="true"]::after {
+  content: ": sí";
+}
+
+.motion body::before,
+.motion .black-hole {
+  animation: space-drift 60s ease-in-out infinite alternate;
+}
+
+.motion header h1 {
+  animation: glow-pulse 5s ease-in-out infinite;
+}
+
+.motion .panel {
+  animation: panel-in 0.9s ease-out backwards;
+}
+
+.motion .panel--miller {
+  animation-delay: 0.15s;
+}
+
+.motion .panel--meta {
+  animation-delay: 0.3s;
+}
+
+@keyframes space-drift {
+  from {
+    transform: scale(1) translate(-1.2%, -0.8%);
+  }
+  to {
+    transform: scale(1.08) translate(1.2%, 0.8%);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    text-shadow: 0 0 18px rgba(255, 159, 67, 0.55), 0 0 3px rgba(0, 0, 0, 0.6);
+  }
+  50% {
+    text-shadow: 0 0 28px rgba(255, 159, 67, 0.85), 0 0 3px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Sin opacidad a propósito: si el navegador pausa la animación (pestaña en
+   segundo plano), el reloj debe verse igual */
+@keyframes panel-in {
+  from {
+    transform: translateY(18px);
+  }
+}

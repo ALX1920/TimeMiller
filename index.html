@@ -3,21 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- GitHub Pages no permite cabeceras propias, así que la CSP va aquí.
+       Si agrego un recurso de otro dominio, tengo que permitirlo en esta lista. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://hitscounter.dev https://img.shields.io; base-uri 'none'; form-action 'none'">
   <title>TimeMiller — Reloj de dilatación temporal</title>
   <meta name="description" content="TimeMiller calcula en tiempo real el tiempo transcurrido en la Tierra y su equivalente en el planeta de Miller (Interstellar), usando la relación 1 hora en Miller = 7 años en la Tierra.">
   <meta name="theme-color" content="#0b0d14">
 
-  <!-- Open Graph: para que se vea bien si comparto el link -->
+  <link rel="canonical" href="https://timemiller.gargantua.interestelar.alejandromtz.dev/">
+
+  <!-- Open Graph: para que se vea bien si comparto el link (la imagen exige URL absoluta) -->
   <meta property="og:title" content="TimeMiller">
   <meta property="og:description" content="Reloj en vivo inspirado en la dilatación temporal del planeta de Miller en Interstellar.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="/img/gargantua.png">
+  <meta property="og:url" content="https://timemiller.gargantua.interestelar.alejandromtz.dev/">
+  <meta property="og:locale" content="es_MX">
+  <meta property="og:image" content="https://timemiller.gargantua.interestelar.alejandromtz.dev/img/og-image.jpg">
+  <meta property="og:image:width" content="1536">
+  <meta property="og:image:height" content="1024">
+  <meta property="og:image:alt" content="El agujero negro Gargantúa">
+  <meta name="twitter:card" content="summary_large_image">
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%8C%9B%EF%B8%8F%3C/text%3E%3C/svg%3E">
 
   <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
+
+  <canvas id="black-hole" class="black-hole" aria-hidden="true" hidden></canvas>
+  <canvas id="space" class="space" aria-hidden="true"></canvas>
 
   <a class="skip-link" href="#main">Saltar al contenido</a>
 
@@ -35,11 +49,21 @@
         alt="Contador de visitas de TimeMiller"
         width="140"
         height="20"
-        loading="lazy">
+        referrerpolicy="no-referrer">
+    </div>
+
+    <!-- Los muestra el JavaScript de cada función -->
+    <div class="controls">
+      <button id="sound-toggle" class="control" type="button" aria-pressed="false" hidden>Sonido</button>
+      <button id="motion-toggle" class="control" type="button" aria-pressed="false" hidden>Movimiento</button>
     </div>
   </header>
 
   <main id="main">
+
+    <noscript>
+      <p class="panel">Este reloj necesita JavaScript para funcionar.</p>
+    </noscript>
 
     <section class="panel" aria-labelledby="earth-heading">
       <h2 id="earth-heading">Tiempo transcurrido en la Tierra</h2>
@@ -70,10 +94,14 @@
   <footer>
     <p>Si te gusta este proyecto, apóyalo en GitHub:</p>
     <a href="https://github.com/ALX1920/TimeMiller" target="_blank" rel="noopener noreferrer">
-      <img src="https://img.shields.io/github/stars/ALX1920/TimeMiller?style=social" alt="GitHub stars de TimeMiller">
+      <img src="https://img.shields.io/github/stars/ALX1920/TimeMiller?style=social" alt="Estrellas de TimeMiller en GitHub" width="76" height="20" referrerpolicy="no-referrer">
     </a>
   </footer>
 
+  <script src="js/time.js"></script>
+  <script src="js/blackhole.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/script.js"></script>
 </body>
 </html>

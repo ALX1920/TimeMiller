@@ -30,6 +30,12 @@
   color: #ffe3bd;
 }
 
+/* Cienmilésimas de segundo de Miller: es lo único que se mueve a simple vista */
+.time-unit__fraction {
+  font-size: 0.5em;
+  opacity: 0.8;
+}
+
 .time-unit__label {
   font-size: 0.7rem;
   text-transform: uppercase;
@@ -39,7 +45,6 @@
 
 @media (max-width: 560px) {
   .time-grid {
-    grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }
 
