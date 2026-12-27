@@ -1,8 +1,14 @@
 // =========================================================
 // TimeMiller — interfaz del reloj (los cálculos están en time.js)
+//
+// Hay dos puntos de vista, con la misma fecha de inicio:
+//   - Desde la Tierra (normal): aquí pasan los años y en Miller, minutos.
+//   - Desde Miller (invertido): allá corre el tiempo normal y en la Tierra
+//     pasan unas 17 horas por cada segundo.
 // =========================================================
 
 const START_TIME_ZONE = "America/Mexico_City";
+const START_LABEL = `${START_DATE.toLocaleString("es-MX", { timeZone: START_TIME_ZONE })} (CDMX)`;
 
 const UNIT_LABELS = {
   years: "años",
@@ -12,8 +18,19 @@ const UNIT_LABELS = {
   minutes: "min",
   seconds: "seg",
 };
+const ALL_UNITS = Object.keys(UNIT_LABELS);
 
+const byId = (id) => document.getElementById(id);
 const pad = (value, length = 2) => String(value).padStart(length, "0");
+
+const main = byId("main");
+const earthPanel = byId("earth-panel");
+const millerPanel = byId("miller-panel");
+const invertButton = byId("invert-toggle");
+
+let inverted = false;
+let earthCells = {};
+let millerCells = {};
 
 function createSpan(className, text = "") {
   const span = document.createElement("span");
@@ -22,15 +39,36 @@ function createSpan(className, text = "") {
   return span;
 }
 
-// Cambia un valor solo si es distinto, con un pequeño giro si el movimiento
+// Crea las celdas de un panel; después, en cada segundo, solo cambia el texto.
+// Los decimales van en su propio elemento, más pequeño, junto al número.
+function createTimeGrid(containerId, units) {
+  const cells = {};
+  const elements = units.map((unit) => {
+    const value = createSpan("time-unit__value");
+    const number = document.createTextNode("");
+    const fraction = createSpan("time-unit__fraction");
+    value.append(number, fraction);
+    cells[unit] = { value, number, fraction };
+
+    const cell = document.createElement("div");
+    cell.className = "time-unit";
+    cell.append(value, createSpan("time-unit__label", UNIT_LABELS[unit]));
+    return cell;
+  });
+
+  byId(containerId).replaceChildren(...elements);
+  return cells;
+}
+
+// Cambia un número solo si es distinto, con un pequeño giro si el movimiento
 // está activado (la clase "motion" la controla motion.js).
-function setValue(element, node, text) {
-  const previous = node.textContent;
+function setNumber({ value, number }, text) {
+  const previous = number.data;
   if (previous === text) return;
-  node.textContent = text;
+  number.data = text;
 
   if (previous && document.documentElement.classList.contains("motion")) {
-    element.animate(
+    value.animate(
       [
         { transform: "translateY(-35%)", opacity: 0.2 },
         { transform: "none", opacity: 1 },
@@ -40,65 +78,67 @@ function setValue(element, node, text) {
   }
 }
 
-// Crea las celdas una sola vez y devuelve el elemento del valor de cada
-// unidad; después, en cada segundo, solo cambia el texto.
-function createTimeGrid(containerId, units) {
-  const container = document.getElementById(containerId);
-  const values = {};
-
-  for (const unit of units) {
-    const cell = document.createElement("div");
-    cell.className = "time-unit";
-    values[unit] = createSpan("time-unit__value");
-    cell.append(values[unit], createSpan("time-unit__label", UNIT_LABELS[unit]));
-    container.append(cell);
+function renderTime(cells, time) {
+  for (const [unit, cell] of Object.entries(cells)) {
+    const amount = time[unit];
+    setNumber(cell, amount > 999 ? amount.toLocaleString("es-MX") : pad(amount));
   }
-
-  return values;
 }
 
-const earthValues = createTimeGrid("earth-time", Object.keys(UNIT_LABELS));
-const millerValues = createTimeGrid("miller-time", ["hours", "minutes", "seconds"]);
-
-// Los decimales van en su propio elemento, más pequeño, junto a los segundos.
-const millerSeconds = document.createTextNode("");
-const millerFraction = createSpan("time-unit__fraction");
-millerValues.seconds.append(millerSeconds, millerFraction);
-
-const currentDateEl = document.getElementById("current-date");
-
-function renderStaticInfo() {
-  const startLabel = `${START_DATE.toLocaleString("es-MX", { timeZone: START_TIME_ZONE })} (CDMX)`;
-
-  document.getElementById("start-date").textContent = startLabel;
-  document.getElementById("info-text").textContent =
-    `El tiempo corre desde el ${startLabel}, bajo la regla de que 1 hora en Miller ` +
-    `equivale a 7 años en la Tierra. Un segundo allá dura unas 17 horas aquí.`;
-}
-
-function updateClock() {
+function render() {
   const now = new Date();
+  const lived = calendarDiff(START_DATE, now);
 
-  const earth = calendarDiff(START_DATE, now);
-  for (const [unit, element] of Object.entries(earthValues)) {
-    setValue(element, element, pad(earth[unit]));
+  if (inverted) {
+    renderTime(millerCells, lived);
+    renderTime(earthCells, toEarthTime(now - START_DATE));
+  } else {
+    const miller = toMillerTime(now - START_DATE);
+    renderTime(earthCells, lived);
+    renderTime(millerCells, miller);
+    millerCells.seconds.fraction.textContent = `.${pad(miller.fraction, 5)}`;
   }
 
-  const miller = toMillerTime(now - START_DATE);
-  setValue(millerValues.hours, millerValues.hours, pad(miller.hours));
-  setValue(millerValues.minutes, millerValues.minutes, pad(miller.minutes));
-  setValue(millerValues.seconds, millerSeconds, pad(miller.seconds));
-  millerFraction.textContent = `.${pad(miller.fraction, 5)}`;
+  byId("current-date").textContent = now.toLocaleString("es-MX");
+}
 
-  currentDateEl.textContent = now.toLocaleString("es-MX");
+// Prepara los paneles, los títulos y el texto para el punto de vista elegido
+function setInverted(value) {
+  inverted = value;
+  invertButton.setAttribute("aria-pressed", String(inverted));
 
-  // sound.js escucha este aviso para sonar en sincronía con el reloj
-  window.dispatchEvent(new Event("timemiller:tick"));
+  earthCells = createTimeGrid("earth-time", ALL_UNITS);
+  millerCells = createTimeGrid("miller-time", inverted ? ALL_UNITS : ["hours", "minutes", "seconds"]);
+  earthCells.years.value.classList.toggle("time-unit__value--long", inverted);
 
+  // Primero va el lugar desde el que se mira
+  if (inverted) main.insertBefore(millerPanel, earthPanel);
+  else main.insertBefore(earthPanel, millerPanel);
+
+  byId("earth-heading").textContent = inverted
+    ? "Tiempo equivalente en la Tierra"
+    : "Tiempo transcurrido en la Tierra";
+  byId("miller-heading").textContent = inverted
+    ? "Tiempo transcurrido en Miller"
+    : "Tiempo equivalente en Miller";
+  byId("info-text").textContent = inverted
+    ? `Imagina que llegaste a Miller el ${START_LABEL} y sigues ahí: por cada segundo ` +
+      `que vives allá, en la Tierra pasan unas 17 horas; por cada hora, 7 años.`
+    : `El tiempo corre desde el ${START_LABEL}, bajo la regla de que 1 hora en Miller ` +
+      `equivale a 7 años en la Tierra. Un segundo allá dura unas 17 horas aquí.`;
+
+  render();
+}
+
+function tick() {
+  render();
   // Me alineo con el siguiente cambio de segundo; un setInterval fijo se va
   // desfasando y termina saltándose segundos.
-  setTimeout(updateClock, 1000 - (Date.now() % 1000));
+  setTimeout(tick, 1000 - (Date.now() % 1000));
 }
 
-renderStaticInfo();
-updateClock();
+byId("start-date").textContent = START_LABEL;
+invertButton.addEventListener("click", () => setInverted(!inverted));
+invertButton.hidden = false;
+setInverted(false);
+tick();

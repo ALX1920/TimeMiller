@@ -30,9 +30,16 @@
   color: #ffe3bd;
 }
 
+/* Años en la Tierra vistos desde Miller: son cientos de miles */
+.time-unit__value--long {
+  font-size: clamp(0.95rem, 3.4vw, 2.1rem);
+  line-height: calc(1.5 * clamp(1.5rem, 4.5vw, 2.1rem));
+}
+
 /* Cienmilésimas de segundo de Miller: es lo único que se mueve a simple vista */
 .time-unit__fraction {
   font-size: 0.5em;
+  line-height: 1;
   opacity: 0.8;
 }
 

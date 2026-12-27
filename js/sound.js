@@ -1,6 +1,9 @@
 // =========================================================
-// TimeMiller — sonido ambiental original, sintetizado con Web Audio
-// (sin archivos): un zumbido grave, oleaje y un tic por segundo.
+// TimeMiller — sonido del agujero negro, sintetizado con Web Audio
+//
+// Es original y no usa archivos de audio. Se inspira en el carácter de las
+// sonificaciones de agujeros negros: un lamento muy grave que sube y baja,
+// un retumbar de fondo y mucho eco.
 //
 // Empieza siempre apagado: los navegadores exigen un clic para
 // reproducir audio, y nadie espera que una página suene sola.
@@ -11,7 +14,7 @@
   if (!AudioContextClass) return; // el botón se queda oculto
 
   const VOLUME = 0.5;
-  const FADE_SECONDS = 1.2;
+  const FADE_SECONDS = 2.4;
 
   let audio = null;
   let master = null;
@@ -33,65 +36,97 @@
     lfo.start();
   }
 
-  function startDrone() {
-    const output = createGain(0.16, master);
-    modulate(output.gain, 0.05, 0.05);
+  function createNoise(seconds) {
+    const buffer = audio.createBuffer(1, audio.sampleRate * seconds, audio.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
 
-    // Cada par está ligeramente desafinado para que "respire"
-    for (const [frequency, level] of [
-      [55, 0.6],
-      [55.3, 0.6],
-      [110, 0.35],
-      [110.4, 0.35],
-      [164.8, 0.18],
-      [220.5, 0.08],
-    ]) {
+  // Eco largo: ruido que se apaga poco a poco, como un espacio inmenso
+  function createReverb(destination) {
+    const buffer = createNoise(6);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i += 1) samples[i] *= (1 - i / samples.length) ** 3;
+
+    const reverb = audio.createConvolver();
+    reverb.buffer = buffer;
+    reverb.connect(destination);
+    return reverb;
+  }
+
+  // Presión grave que se siente más de lo que se oye
+  function startSubBass(output) {
+    const level = createGain(0.22, output);
+    modulate(level.gain, 0.06, 0.08);
+
+    for (const frequency of [41, 41.4, 61.5]) {
       const oscillator = audio.createOscillator();
       oscillator.frequency.value = frequency;
-      oscillator.connect(createGain(level, output));
+      oscillator.connect(level);
       oscillator.start();
     }
   }
 
-  function startWaves() {
-    const buffer = audio.createBuffer(1, audio.sampleRate * 4, audio.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+  // Lamentos: cada voz se desliza de tono y su filtro se abre y se cierra a
+  // un ritmo distinto, así la mezcla no se repite. Sus armónicos son lo que
+  // se oye en los altavoces de un teléfono, que no reproducen los graves.
+  function startMoans(output) {
+    for (const { frequency, level, filter, rate } of [
+      { frequency: 58, level: 0.3, filter: 240, rate: 0.043 },
+      { frequency: 87.5, level: 0.2, filter: 380, rate: 0.061 },
+      { frequency: 117, level: 0.13, filter: 560, rate: 0.037 },
+    ]) {
+      const oscillator = audio.createOscillator();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.value = frequency;
+      modulate(oscillator.detune, rate, 180);
 
+      const resonance = audio.createBiquadFilter();
+      resonance.type = "lowpass";
+      resonance.frequency.value = filter;
+      resonance.Q.value = 7;
+      modulate(resonance.frequency, rate * 1.7, filter * 0.55);
+
+      const swell = createGain(level, output);
+      modulate(swell.gain, rate * 1.3, level * 0.7);
+
+      oscillator.connect(resonance).connect(swell);
+      oscillator.start();
+    }
+  }
+
+  // Retumbar del gas al caer
+  function startRumble(output) {
     const noise = audio.createBufferSource();
-    noise.buffer = buffer;
+    noise.buffer = createNoise(5);
     noise.loop = true;
 
     const filter = audio.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = 420;
-    modulate(filter.frequency, 0.08, 220);
+    filter.frequency.value = 130;
+    modulate(filter.frequency, 0.05, 70);
 
-    const output = createGain(0.09, master);
-    modulate(output.gain, 0.08, 0.06);
-
-    noise.connect(filter).connect(output);
+    noise.connect(filter).connect(createGain(0.35, output));
     noise.start();
   }
 
-  function playTick() {
-    if (!enabled || audio.state !== "running") return;
-    const now = audio.currentTime;
+  function startBlackHole() {
+    // El compresor evita que se sature cuando coinciden varias crestas
+    const limiter = audio.createDynamicsCompressor();
+    limiter.threshold.value = -14;
+    limiter.ratio.value = 12;
+    limiter.connect(master);
 
-    const oscillator = audio.createOscillator();
-    oscillator.type = "triangle";
-    oscillator.frequency.setValueAtTime(1500, now);
-    oscillator.frequency.exponentialRampToValueAtTime(700, now + 0.05);
+    const dry = createGain(0.6, limiter);
+    const wet = createGain(0.9, createReverb(limiter));
+    const mix = audio.createGain();
+    mix.connect(dry);
+    mix.connect(wet);
 
-    const envelope = createGain(0, master);
-    envelope.gain.setValueAtTime(0.0001, now);
-    envelope.gain.exponentialRampToValueAtTime(0.12, now + 0.004);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-
-    oscillator.connect(envelope);
-    oscillator.onended = () => envelope.disconnect();
-    oscillator.start(now);
-    oscillator.stop(now + 0.1);
+    startSubBass(dry); // los subgraves van sin eco para que no se embarren
+    startMoans(mix);
+    startRumble(mix);
   }
 
   function setSound(value) {
@@ -102,8 +137,7 @@
     if (enabled && !audio) {
       audio = new AudioContextClass();
       master = createGain(0, audio.destination);
-      startDrone();
-      startWaves();
+      startBlackHole();
     }
     if (enabled) audio.resume();
 
@@ -116,6 +150,5 @@
   }
 
   button.addEventListener("click", () => setSound(!enabled));
-  window.addEventListener("timemiller:tick", playTick);
   button.hidden = false;
 })();

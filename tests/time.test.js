@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { START_DATE, MILLER_FACTOR, calendarDiff, toMillerTime } = require("../js/time.js");
+const { START_DATE, MILLER_FACTOR, calendarDiff, toMillerTime, toEarthTime } = require("../js/time.js");
 
 const diff = (iso) => calendarDiff(START_DATE, new Date(iso));
 const zero = { years: 0, months: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
@@ -57,4 +57,24 @@ test("el reloj de Miller avanza cada segundo terrestre", () => {
     assert.ok(fraction > previous);
     previous = fraction;
   }
+});
+
+test("1 hora vivida en Miller son 7 años exactos en la Tierra", () => {
+  assert.deepEqual(toEarthTime(3600 * 1000), { ...zero, years: 7 });
+});
+
+test("1 segundo vivido en Miller son 17 h 2 min 42 s en la Tierra", () => {
+  assert.deepEqual(toEarthTime(1000), { ...zero, hours: 17, minutes: 2, seconds: 42 });
+  assert.deepEqual(toEarthTime(-1000), zero);
+});
+
+test("invertir el tiempo no pierde precisión tras décadas en Miller", () => {
+  const seconds = 50 * 365.25 * 86400 + 1;
+  assert.deepEqual(toEarthTime(seconds * 1000), {
+    ...zero,
+    years: 50 * MILLER_FACTOR,
+    hours: 17,
+    minutes: 2,
+    seconds: 42,
+  });
 });

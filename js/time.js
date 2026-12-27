@@ -63,6 +63,27 @@ function toMillerTime(earthMs) {
   };
 }
 
+// Al revés: ms vividos en Miller convertidos a tiempo en la Tierra. Son cientos
+// de miles de años, más de lo que admite Date, así que uso años julianos y
+// meses de 1/12 de año. Trabajo en segundos enteros para no perder precisión.
+function toEarthTime(millerMs) {
+  const SECONDS_PER_YEAR = MS_PER_YEAR / 1000;
+  const SECONDS_PER_MONTH = SECONDS_PER_YEAR / 12;
+
+  const total = Math.floor(Math.max(0, millerMs) / 1000) * MILLER_FACTOR;
+  const afterYears = total % SECONDS_PER_YEAR;
+  const afterMonths = afterYears % SECONDS_PER_MONTH;
+
+  return {
+    years: Math.floor(total / SECONDS_PER_YEAR),
+    months: Math.floor(afterYears / SECONDS_PER_MONTH),
+    days: Math.floor(afterMonths / 86400),
+    hours: Math.floor(afterMonths / 3600) % 24,
+    minutes: Math.floor(afterMonths / 60) % 60,
+    seconds: afterMonths % 60,
+  };
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { START_DATE, MILLER_FACTOR, calendarDiff, toMillerTime };
+  module.exports = { START_DATE, MILLER_FACTOR, calendarDiff, toMillerTime, toEarthTime };
 }

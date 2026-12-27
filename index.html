@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- GitHub Pages no permite cabeceras propias, así que la CSP va aquí.
        Si agrego un recurso de otro dominio, tengo que permitirlo en esta lista. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://hitscounter.dev https://img.shields.io; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://hitscounter.dev; base-uri 'none'; form-action 'none'">
   <title>TimeMiller — Reloj de dilatación temporal</title>
   <meta name="description" content="TimeMiller calcula en tiempo real el tiempo transcurrido en la Tierra y su equivalente en el planeta de Miller (Interstellar), usando la relación 1 hora en Miller = 7 años en la Tierra.">
   <meta name="theme-color" content="#0b0d14">
@@ -54,6 +54,7 @@
 
     <!-- Los muestra el JavaScript de cada función -->
     <div class="controls">
+      <button id="invert-toggle" class="control" type="button" aria-pressed="false" hidden>Invertir tiempo</button>
       <button id="sound-toggle" class="control" type="button" aria-pressed="false" hidden>Sonido</button>
       <button id="motion-toggle" class="control" type="button" aria-pressed="false" hidden>Movimiento</button>
     </div>
@@ -65,14 +66,14 @@
       <p class="panel">Este reloj necesita JavaScript para funcionar.</p>
     </noscript>
 
-    <section class="panel" aria-labelledby="earth-heading">
+    <section id="earth-panel" class="panel" aria-labelledby="earth-heading">
       <h2 id="earth-heading">Tiempo transcurrido en la Tierra</h2>
-      <div id="earth-time" class="time-grid" role="group" aria-label="Tiempo transcurrido en la Tierra"></div>
+      <div id="earth-time" class="time-grid" role="group" aria-labelledby="earth-heading"></div>
     </section>
 
-    <section class="panel panel--miller" aria-labelledby="miller-heading">
+    <section id="miller-panel" class="panel panel--miller" aria-labelledby="miller-heading">
       <h2 id="miller-heading">Tiempo equivalente en Miller</h2>
-      <div id="miller-time" class="time-grid" role="group" aria-label="Tiempo equivalente en el planeta de Miller"></div>
+      <div id="miller-time" class="time-grid" role="group" aria-labelledby="miller-heading"></div>
     </section>
 
     <section class="panel panel--meta" aria-label="Datos de referencia">
@@ -90,13 +91,6 @@
     </section>
 
   </main>
-
-  <footer>
-    <p>Si te gusta este proyecto, apóyalo en GitHub:</p>
-    <a href="https://github.com/ALX1920/TimeMiller" target="_blank" rel="noopener noreferrer">
-      <img src="https://img.shields.io/github/stars/ALX1920/TimeMiller?style=social" alt="Estrellas de TimeMiller en GitHub" width="76" height="20" referrerpolicy="no-referrer">
-    </a>
-  </footer>
 
   <script src="js/time.js"></script>
   <script src="js/blackhole.js"></script>
