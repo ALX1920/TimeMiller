@@ -12,7 +12,8 @@
   const button = document.getElementById("motion-toggle");
   const canvas = document.getElementById("space");
   const ctx = canvas.getContext("2d");
-  const drawView = createBlackHole(document.getElementById("black-hole"), () => {
+  const viewCanvas = document.getElementById("black-hole");
+  const { draw: drawView, lowerQuality } = createBlackHole(viewCanvas, () => {
     if (arrival) beginArrival();
     refresh();
   });
@@ -20,8 +21,8 @@
   const look = createLook(refresh);
 
   const ARRIVAL_MS = 4200;
-  const BASE_ZOOM = 1.2; // deja foto de sobra a los lados para poder mirar
-  const PLANET_ZOOM = 55; // aumento con el que el planeta llena la ventana
+  const BASE_ZOOM = 0.78; // Gargantúa entera, y sitio a los lados para mirar
+  const PLANET_ZOOM = 74; // aumento con el que el planeta llena la ventana
 
   // Las olas de Miller son enormes y lentas: tres capas con distinto ritmo
   const WAVES = [
@@ -37,6 +38,7 @@
   let frameId = 0;
   let lastTime = 0;
   let lastGasTime = 0;
+  let pace = 0; // segundos por cuadro, en promedio
   let gasSeconds = 0; // reloj propio del gas, para poder acelerarlo
   let place = 0; // dónde estamos: 0 en el espacio, 1 en Miller
   let travel = null; // viaje en curso: { start, duration, from }
@@ -51,15 +53,20 @@
   // Sigue el mismo encuadre que el fondo en movimiento.css (cover + --focus)
   function locateHole() {
     const focus = parseFloat(getComputedStyle(root).getPropertyValue("--focus")) / 100;
-    const { imageWidth, imageHeight, x, y, horizon } = BLACK_HOLE;
+    const { imageWidth, imageHeight } = BLACK_HOLE;
     const scale = Math.max(width / imageWidth, height / imageHeight) * 1.08;
-    hole = {
-      x: (width - imageWidth * scale) * focus + x * scale,
-      y: (height - imageHeight * scale) / 2 + y * scale,
-      horizon: horizon * scale,
-    };
     const half = width / scale / 2;
     visible = { x: half + (imageWidth - half * 2) * focus, y: imageHeight / 2, half, scale };
+    hole = { ...holeOnScreen({ x: 0, y: 0 }), horizon: SPACE.horizon * scale * BASE_ZOOM };
+  }
+
+  function holeOnScreen(looking) {
+    const point = lookedPoint(looking);
+    const zoom = visible.scale * BASE_ZOOM;
+    return {
+      x: width / 2 + (SPACE.x - point.x) * zoom,
+      y: height / 2 + (SPACE.y - point.y) * zoom,
+    };
   }
 
   function createParticle() {
@@ -100,18 +107,14 @@
     return travel.from + (place - travel.from) * smooth(progress);
   }
 
-  // Punto de la foto que queda en el centro según hacia dónde se mira, sin
-  // salirse de ella (a la izquierda un poco sí: ahí se refleja el cielo)
-  function lookedPoint() {
-    const { imageWidth } = BLACK_HOLE;
+  // Punto de espacio.webp que queda en el centro según hacia dónde se mira. Por
+  // la derecha se sale de la foto: ahí el shader completa a Gargantúa.
+  function lookedPoint({ x, y }) {
     const half = visible.half / BASE_ZOOM;
-    const left = Math.min(420, visible.x - half + 120);
-    const right = Math.min(420, imageWidth - visible.x - half);
-    const tall = visible.y - height / visible.scale / 2 / BASE_ZOOM;
-    return {
-      x: visible.x + look.x * (look.x < 0 ? left : right),
-      y: visible.y + look.y * tall,
-    };
+    const right = Math.min(2380 - half, 1760);
+    const start = Math.min(right - 80, 1440);
+    const end = x < 0 ? Math.max(half, 700) : right;
+    return { x: start + (end - start) * Math.abs(x), y: 490 + y * 60 };
   }
 
   // Encuadre de la cámara para el momento actual (ver blackhole.js)
@@ -124,7 +127,7 @@
     }
     // Hacia el planeta: se acerca y a la vez se centra en la ventana
     const near = smooth(Math.min(1, dive / 0.6));
-    const point = lookedPoint();
+    const point = lookedPoint(look);
     const away = (1 - near) * BASE_ZOOM;
     const anchor = {
       x: visible.x + (PLANET.x - point.x) * away,
@@ -170,9 +173,7 @@
 
   function drawParticles(time, delta, opacity) {
     const { horizon } = hole;
-    const point = lookedPoint();
-    const x = width / 2 + (BLACK_HOLE.x - point.x) * visible.scale * BASE_ZOOM;
-    const y = height / 2 + (BLACK_HOLE.y - point.y) * visible.scale * BASE_ZOOM;
+    const { x, y } = holeOnScreen(look);
 
     for (const p of particles) {
       // Cuanto más cerca del agujero negro, más rápido giran y caen
@@ -188,8 +189,8 @@
       ctx.fillStyle = p.warm ? "#ffc680" : "#dfe9ff";
       ctx.beginPath();
       ctx.arc(
-        x + Math.cos(p.angle) * p.radius * BASE_ZOOM,
-        y + Math.sin(p.angle) * p.radius * BASE_ZOOM,
+        x + Math.cos(p.angle) * p.radius,
+        y + Math.sin(p.angle) * p.radius,
         p.size,
         0,
         Math.PI * 2,
@@ -217,7 +218,16 @@
 
   function frame(now) {
     // Limito el salto de tiempo al volver de otra pestaña
-    const delta = Math.min((now - lastTime) / 1000, 0.05);
+    const elapsed = (now - lastTime) / 1000;
+    const delta = Math.min(elapsed, 0.05);
+
+    // Por debajo de unos 25 cuadros por segundo, bajo la resolución de la
+    // vista. Los saltos largos no cuentan: son pausas del navegador.
+    if (elapsed < 0.2) pace += (elapsed - pace) * 0.04;
+    if (pace > 0.04) {
+      pace = 0;
+      lowerQuality();
+    }
     lastTime = now;
 
     ctx.clearRect(0, 0, width, height);
@@ -227,10 +237,11 @@
     if (arrival) cabin.arrive(arriving);
     else cabin.still(look);
 
-    // Partículas en el espacio, oleaje en Miller
+    // Partículas en el espacio. El oleaje es solo para cuando no hay WebGL:
+    // si lo hay, el océano lo dibuja blackhole.js
     const calm = arrival ? 0 : 1;
     if (dive < 0.3) drawParticles(now / 1000, delta, calm * (1 - dive / 0.3));
-    if (dive > 0.8) drawWaves(now / 1000, (dive - 0.8) / 0.2);
+    if (dive > 0.8 && viewCanvas.hidden) drawWaves(now / 1000, (dive - 0.8) / 0.2);
 
     // El gas se mueve despacio: con 30 cuadros por segundo basta
     // (salvo cuando se mueve la cámara)

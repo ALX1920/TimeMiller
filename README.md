@@ -31,7 +31,7 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 - Partículas, oleaje y dígitos animados, con botón para detenerlos; respeta
   `prefers-reduced-motion`
 - Contador de visitantes activo por defecto (badge externo, sin backend propio)
-- Diseño 100% original, sin imágenes ni audio oficiales de la película
+- Código y sonido originales, sin audio oficial de la película
 
 ## Estructura del proyecto
 
@@ -68,6 +68,8 @@ timemiller/
 ├── img/
 │   ├── gargantua.png            # original
 │   ├── gargantua.webp           # fondo del sitio (versión ligera)
+│   ├── espacio.webp             # Gargantúa vista desde la nave
+│   ├── miller.webp              # fondo del planeta de Miller
 │   └── og-image.jpg             # imagen al compartir el link
 ├── backend/                       # backend del contador — pendiente, no en uso (ver Nota en su README)
 │   ├── manage.py
