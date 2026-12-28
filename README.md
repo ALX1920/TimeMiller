@@ -16,6 +16,8 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 
 - Reloj en vivo del tiempo terrestre (años, meses, días, horas, min, seg)
 - Reloj en vivo del tiempo equivalente en Miller
+- "Tu tiempo en Miller": cuánto has vivido allá según tu fecha de nacimiento,
+  sin guardar ni enviar el dato
 - Botón para invertir el tiempo: qué pasaría en la Tierra si estuvieras en Miller
 - Actualización automática, sin recargar
 - Panel tipo HUD/telemetría de nave para mostrar los tiempos
@@ -35,6 +37,7 @@ timemiller/
 │   ├── blackhole.js             # gas de Gargantúa en movimiento (WebGL)
 │   ├── motion.js                # partículas, oleaje y botón de movimiento
 │   ├── sound.js                 # sonido del agujero negro, sintetizado
+│   ├── personal.js              # "Tu tiempo en Miller"
 │   └── script.js                # interfaz del reloj
 ├── tests/
 │   └── time.test.js             # tests del cálculo de tiempo
@@ -46,6 +49,7 @@ timemiller/
 │       ├── header.css
 │       ├── secciones.css
 │       ├── reloj.css
+│       ├── personal.css
 │       └── movimiento.css
 ├── img/
 │   ├── gargantua.png            # original

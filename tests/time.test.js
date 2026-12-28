@@ -2,7 +2,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { START_DATE, MILLER_FACTOR, calendarDiff, toMillerTime, toEarthTime } = require("../js/time.js");
+const {
+  START_DATE,
+  MILLER_FACTOR,
+  calendarDiff,
+  toMillerTime,
+  toEarthTime,
+  summarizeLife,
+} = require("../js/time.js");
 
 const diff = (iso) => calendarDiff(START_DATE, new Date(iso));
 const zero = { years: 0, months: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
@@ -77,4 +84,32 @@ test("invertir el tiempo no pierde precisión tras décadas en Miller", () => {
     minutes: 2,
     seconds: 42,
   });
+});
+
+test("la edad cambia el día del cumpleaños, no antes", () => {
+  const birth = new Date(2000, 5, 15);
+  assert.equal(summarizeLife(birth, new Date(2026, 5, 14, 23, 59)).years, 25);
+  assert.equal(summarizeLife(birth, new Date(2026, 5, 15)).years, 26);
+});
+
+test("quien nació un 29 de febrero cumple el 1 de marzo si no es bisiesto", () => {
+  const birth = new Date(2004, 1, 29);
+  assert.equal(summarizeLife(birth, new Date(2026, 1, 28)).years, 21);
+  assert.equal(summarizeLife(birth, new Date(2026, 2, 1)).years, 22);
+});
+
+test("la próxima hora en Miller llega cada 7 años", () => {
+  const birth = new Date(2000, 0, 1);
+  const life = summarizeLife(birth, new Date(2026, 0, 1));
+  assert.equal(life.nextHour, 4);
+  assert.equal(life.nextHourDate.getFullYear(), 2028);
+  assert.ok(life.earthYearsIfOnMiller > 1_590_000 && life.earthYearsIfOnMiller < 1_600_000);
+});
+
+test("quien nació hoy empieza en cero", () => {
+  const today = new Date(2026, 0, 1);
+  const life = summarizeLife(today, today);
+  assert.equal(life.years, 0);
+  assert.equal(life.days, 0);
+  assert.equal(life.nextHour, 1);
 });

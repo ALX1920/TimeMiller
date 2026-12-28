@@ -76,6 +76,20 @@
       <div id="miller-time" class="time-grid" role="group" aria-labelledby="miller-heading"></div>
     </section>
 
+    <!-- Lo muestra personal.js -->
+    <section id="personal-panel" class="panel panel--miller" aria-labelledby="personal-heading" hidden>
+      <h2 id="personal-heading">Tu tiempo en Miller</h2>
+      <div class="birth">
+        <label for="birth-date">¿Cuándo naciste?</label>
+        <input id="birth-date" type="date" autocomplete="off" aria-describedby="personal-privacy">
+      </div>
+      <div id="personal-result" class="personal-result" hidden>
+        <div id="personal-time" class="time-grid" role="group" aria-labelledby="personal-heading"></div>
+      </div>
+      <p id="personal-message" class="info-text personal-message" role="status"></p>
+      <p id="personal-privacy" class="personal-privacy">Tu fecha no se guarda ni se envía a ningún lado.</p>
+    </section>
+
     <section class="panel panel--meta" aria-label="Datos de referencia">
       <dl class="meta-list">
         <div>
@@ -96,6 +110,7 @@
   <script src="js/blackhole.js"></script>
   <script src="js/motion.js"></script>
   <script src="js/sound.js"></script>
+  <script src="js/personal.js"></script>
   <script src="js/script.js"></script>
 </body>
 </html>

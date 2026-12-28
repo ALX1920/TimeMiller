@@ -99,6 +99,7 @@ function render() {
     millerCells.seconds.fraction.textContent = `.${pad(miller.fraction, 5)}`;
   }
 
+  renderPersonal(now);
   byId("current-date").textContent = now.toLocaleString("es-MX");
 }
 

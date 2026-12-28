@@ -84,6 +84,31 @@ function toEarthTime(millerMs) {
   };
 }
 
+// Datos de una vida que empezó en birth (medianoche local). Los años se cuentan
+// por cumpleaños; las horas en Miller, cada 7 años julianos.
+function summarizeLife(birth, now) {
+  const elapsed = Math.max(0, now - birth);
+  const birthdayPending =
+    now.getMonth() < birth.getMonth() ||
+    (now.getMonth() === birth.getMonth() && now.getDate() < birth.getDate());
+  const nextHour = Math.floor(elapsed / (MILLER_FACTOR * MS_PER_HOUR)) + 1;
+
+  return {
+    years: Math.max(0, now.getFullYear() - birth.getFullYear() - (birthdayPending ? 1 : 0)),
+    days: Math.floor(elapsed / (24 * MS_PER_HOUR)),
+    nextHour,
+    nextHourDate: new Date(birth.getTime() + nextHour * MILLER_FACTOR * MS_PER_HOUR),
+    earthYearsIfOnMiller: toEarthTime(elapsed).years,
+  };
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { START_DATE, MILLER_FACTOR, calendarDiff, toMillerTime, toEarthTime };
+  module.exports = {
+    START_DATE,
+    MILLER_FACTOR,
+    calendarDiff,
+    toMillerTime,
+    toEarthTime,
+    summarizeLife,
+  };
 }
