@@ -99,6 +99,10 @@ function render() {
     millerCells.seconds.fraction.textContent = `.${pad(miller.fraction, 5)}`;
   }
 
+  // Resumen en el botón, para cuando la pantalla está cerrada
+  const { hours, minutes, seconds } = inverted ? lived : toMillerTime(now - START_DATE);
+  byId("mini-clock").textContent = [hours, minutes, seconds].map((n) => pad(n)).join(":");
+
   renderPersonal(now);
   byId("current-date").textContent = now.toLocaleString("es-MX");
 }
@@ -129,6 +133,30 @@ function setInverted(value) {
       `equivale a 7 años en la Tierra. Un segundo allá dura unas 17 horas aquí.`;
 
   render();
+}
+
+// La pantalla del reloj empieza cerrada para dejar ver el paisaje; start.js
+// pone la clase antes de pintar y aquí se recuerda lo que elija la persona.
+const clockButton = byId("clock-toggle");
+
+function setClockOpen(open) {
+  document.documentElement.classList.toggle("clock-closed", !open);
+  clockButton.setAttribute("aria-expanded", String(open));
+  byId("clock-action").textContent = open ? "Cerrar reloj" : "Abrir reloj";
+  byId("mini-clock").hidden = open;
+  window.refreshView?.();
+}
+
+function toggleClock() {
+  const open = document.documentElement.classList.contains("clock-closed");
+  setClockOpen(open);
+  window.scrollTo(0, 0);
+  clockButton.focus({ preventScroll: true });
+  try {
+    localStorage.setItem("timemiller-clock", open ? "open" : "closed");
+  } catch {
+    // Sin almacenamiento, la elección dura solo esta visita
+  }
 }
 
 // Viaje entre los dos puntos de vista: los paneles se apartan, la nave entra
@@ -163,7 +191,7 @@ function travelTo(value) {
 
 function tick() {
   render();
-  window.clickSecond?.();
+  window.beatSecond?.();
   // Me alineo con el siguiente cambio de segundo; un setInterval fijo se va
   // desfasando y termina saltándose segundos.
   setTimeout(tick, 1000 - (Date.now() % 1000));
@@ -172,5 +200,12 @@ function tick() {
 byId("start-date").textContent = START_LABEL;
 invertButton.addEventListener("click", () => travelTo(!inverted));
 invertButton.hidden = false;
+clockButton.addEventListener("click", toggleClock);
+byId("clock-close").addEventListener("click", toggleClock);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && clockButton.ariaExpanded === "true") toggleClock();
+});
+clockButton.hidden = false;
+setClockOpen(!document.documentElement.classList.contains("clock-closed"));
 setInverted(false);
 tick();

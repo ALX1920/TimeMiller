@@ -21,11 +21,13 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 - Botón para invertir el tiempo: qué pasaría en la Tierra si estuvieras en Miller
 - Actualización automática, sin recargar
 - Panel tipo HUD/telemetría de nave para mostrar los tiempos
-- Sonido original, sintetizado en el navegador: el agujero negro y, en Miller, agua
-  y un clic por segundo (activo de entrada; empieza
-  con el primer clic si el navegador lo bloquea)
+- Sonido original, sintetizado en el navegador: el agujero negro y, en Miller, un
+  latido de corazón por segundo con agua al fondo (activo de entrada; empieza con
+  el primer clic si el navegador lo bloquea)
 - Todo se ve desde la cabina de una nave: al abrir la página llegas a ella, y al
   invertir el tiempo entras en el planeta de Miller
+- El reloj está en una pantalla que se abre y se cierra; cerrada, se puede mirar
+  alrededor con el mouse, el dedo o las flechas
 - Partículas, oleaje y dígitos animados, con botón para detenerlos; respeta
   `prefers-reduced-motion`
 - Contador de visitantes activo por defecto (badge externo, sin backend propio)
@@ -41,6 +43,7 @@ timemiller/
 │   ├── time.js                  # cálculo de tiempo (funciones puras)
 │   ├── blackhole.js             # vista de la ventana: Gargantúa y Miller (WebGL)
 │   ├── cabin.js                 # cabina y compuerta de la nave
+│   ├── look.js                  # mirar alrededor
 │   ├── motion.js                # cámara, partículas, oleaje y botón
 │   ├── sound.js                 # sonido de Gargantúa y de Miller, sintetizado
 │   ├── personal.js              # "Tu tiempo en Miller"
@@ -60,7 +63,8 @@ timemiller/
 │       ├── reloj.css
 │       ├── personal.css
 │       ├── movimiento.css
-│       └── cabina.css
+│       ├── cabina.css
+│       └── pantalla.css
 ├── img/
 │   ├── gargantua.png            # original
 │   ├── gargantua.webp           # fondo del sitio (versión ligera)

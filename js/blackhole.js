@@ -21,6 +21,8 @@ const SHIP = { x: 228, y: 410 };
 //   target, anchor, zoom: qué punto de la foto se ve, dónde y a qué aumento
 //   dive: 0 en el espacio, 1 sobre el océano de Miller
 //   ship: 1 si se ve la nave de la foto; 0 cuando ya estamos dentro de ella
+//   look: hacia dónde se mira, de -1 a 1 (solo lo usa Miller; en el espacio ya
+//   viene incluido en el encuadre)
 //   center, half: centro y media anchura de lo visible, en píxeles de la foto
 function createBlackHole(canvas, onReady) {
   const PLANET_TURN = 45; // segundos que tarda el planeta en dar una vuelta
@@ -47,6 +49,7 @@ function createBlackHole(canvas, onReady) {
     uniform float dive;
     uniform float ship;
     uniform vec2 center;
+    uniform vec2 look;
     uniform float halfWidth;
     uniform float time;
 
@@ -85,9 +88,9 @@ function createBlackHole(canvas, onReady) {
     }
 
     // La foto en un punto. Ya dentro de la nave la tapo con cielo de al lado.
-    // Más allá del borde izquierdo la imagen se refleja, también sin nave.
+    // Más allá de los bordes la imagen se refleja, también sin nave.
     vec3 photo(vec2 p) {
-      vec2 q = abs(p);
+      vec2 q = SIZE - abs(SIZE - abs(p));
       vec3 color = texture2D(image, q / SIZE).rgb;
       float hidden = 1.0 - smoothstep(215.0, 275.0, distance(q, vec2(235.0, 410.0)));
       hidden *= p.x < 0.0 ? 1.0 : 1.0 - ship;
@@ -253,7 +256,7 @@ function createBlackHole(canvas, onReady) {
       }
 
       // El cambio de escena ocurre a 0.62, cuando las nubes lo tapan todo
-      vec3 color = dive < 0.62 ? space(targetPoint + (point - anchor) / zoom) : miller(q);
+      vec3 color = dive < 0.62 ? space(targetPoint + (point - anchor) / zoom) : miller(q + look * vec2(0.75, 0.4));
       float cover = smoothstep(0.4, 0.58, dive) * (1.0 - smoothstep(0.66, 0.88, dive));
       if (cover > 0.0) {
         float clouds = flyingClouds(q);
@@ -300,7 +303,7 @@ function createBlackHole(canvas, onReady) {
   const seedUniform = gl.getUniformLocation(program, "seed");
   const spinUniform = gl.getUniformLocation(program, "spin");
   const view = {};
-  for (const name of ["targetPoint", "anchor", "zoom", "dive", "ship", "center", "halfWidth", "time"]) {
+  for (const name of ["targetPoint", "anchor", "zoom", "dive", "ship", "center", "look", "halfWidth", "time"]) {
     view[name] = gl.getUniformLocation(program, name);
   }
 
@@ -332,7 +335,7 @@ function createBlackHole(canvas, onReady) {
     canvas.hidden = true;
   });
 
-  return (seconds, { target, anchor, zoom, dive, ship, center, half }) => {
+  return (seconds, { target, anchor, zoom, dive, ship, look, center, half }) => {
     if (!ready) return;
     const first = seconds / CYCLE;
     const second = first + 0.5;
@@ -349,6 +352,7 @@ function createBlackHole(canvas, onReady) {
     gl.uniform1f(view.dive, dive);
     gl.uniform1f(view.ship, ship);
     gl.uniform2f(view.center, center.x, center.y);
+    gl.uniform2f(view.look, look.x, look.y);
     gl.uniform1f(view.halfWidth, half / (BLACK_HOLE.imageHeight / 2));
     gl.uniform1f(view.time, seconds % 3600);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

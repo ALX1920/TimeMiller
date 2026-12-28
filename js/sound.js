@@ -3,8 +3,8 @@
 //
 // Es original y no usa archivos de audio. Se inspira en el carácter de las
 // sonificaciones de agujeros negros: un lamento muy grave que sube y baja,
-// un retumbar de fondo y mucho eco. En Miller se oye el agua y un clic por
-// cada segundo que pasa.
+// un retumbar de fondo y mucho eco. En Miller se oye un latido de
+// corazón por cada segundo que pasa, con el agua muy suave al fondo.
 //
 // Está activo de entrada, pero los navegadores no dejan sonar una página
 // hasta que la persona la toca: si lo bloquean, empieza con el primer clic,
@@ -25,8 +25,9 @@
   let pitch = null; // desplaza a la vez el tono de todas las voces
   let space = null; // volumen de cada lugar
   let miller = null;
+  let heart = null; // latidos, aparte para que destaquen sobre el agua
   let inMiller = false;
-  let lastClick = 0; // último segundo que ya sonó
+  let lastBeat = 0; // último segundo que ya sonó
   let enabled = false;
   let suspendTimer = 0;
 
@@ -132,14 +133,13 @@
     source.start();
   }
 
-  // Olas: el mismo ruido por tres filtros (fondo, rompiente y espuma), que
+  // Olas: el mismo ruido por dos filtros (fondo y orilla), que
   // suben y bajan a ritmos distintos para que no se note la repetición
   function startWaves(output) {
     const noise = createNoise(7, 2);
     for (const { type, frequency, level, rate } of [
-      { type: "lowpass", frequency: 260, level: 1.3, rate: 0.09 },
-      { type: "bandpass", frequency: 750, level: 0.75, rate: 0.13 },
-      { type: "highpass", frequency: 3200, level: 0.035, rate: 0.071 },
+      { type: "lowpass", frequency: 220, level: 0.55, rate: 0.09 },
+      { type: "bandpass", frequency: 480, level: 0.16, rate: 0.13 },
     ]) {
       const filter = audio.createBiquadFilter();
       filter.type = type;
@@ -171,27 +171,36 @@
         samples[start + i] += Math.sin(phase) * loudness * Math.min(1, t * 12) * (1 - t) ** 3;
       }
     }
-    loop(buffer, createGain(0.24, output));
+    loop(buffer, createGain(0.09, output));
   }
 
-  // Un clic seco: dos tonos agudos que se apagan enseguida
-  function playClick() {
-    const now = audio.currentTime;
-    for (const { frequency, level, seconds } of [
-      { frequency: 1900, level: 0.5, seconds: 0.05 },
-      { frequency: 4300, level: 0.3, seconds: 0.018 },
+  // Un golpe del corazón: un tono grave que cae, más un armónico y un roce
+  // para que también se note en altavoces pequeños, que no dan graves
+  function playThump(start, level, pitchHz) {
+    for (const { type, from, to, gain, seconds } of [
+      { type: "sine", from: pitchHz * 1.9, to: pitchHz * 0.8, gain: 1, seconds: 0.24 },
+      { type: "triangle", from: pitchHz * 4, to: pitchHz * 1.8, gain: 0.55, seconds: 0.13 },
     ]) {
       const oscillator = audio.createOscillator();
-      oscillator.type = "triangle";
-      oscillator.frequency.value = frequency;
-      const envelope = createGain(0, miller);
-      envelope.gain.setValueAtTime(0, now);
-      envelope.gain.linearRampToValueAtTime(level, now + 0.001);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(from, start);
+      oscillator.frequency.exponentialRampToValueAtTime(to, start + seconds * 0.6);
+
+      const envelope = createGain(0, heart);
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(level * gain, start + 0.008);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
       oscillator.connect(envelope);
-      oscillator.start(now);
-      oscillator.stop(now + seconds);
+      oscillator.start(start);
+      oscillator.stop(start + seconds);
     }
+  }
+
+  // Latido completo: golpe fuerte y, enseguida, otro más corto y agudo
+  function playHeartbeat() {
+    const now = audio.currentTime;
+    playThump(now, 1, 52);
+    playThump(now + 0.27, 0.62, 64);
   }
 
   function startScenes() {
@@ -203,6 +212,7 @@
 
     space = createGain(inMiller ? 0 : 1, limiter);
     miller = createGain(inMiller ? 1 : 0, limiter);
+    heart = createGain(1.5, miller);
     startBlackHole(space);
     startWaves(miller);
     startBubbles(miller);
@@ -267,12 +277,12 @@
   };
 
   // script.js la llama en cada cambio de segundo; solo suena en Miller. Si el
-  // temporizador se adelanta y llama dos veces, el segundo clic se descarta.
-  window.clickSecond = () => {
+  // temporizador se adelanta y llama dos veces, el segundo latido se descarta.
+  window.beatSecond = () => {
     const second = Math.round(Date.now() / 1000);
-    if (!inMiller || !enabled || audio.state !== "running" || second === lastClick) return;
-    lastClick = second;
-    playClick();
+    if (!inMiller || !enabled || audio.state !== "running" || second === lastBeat) return;
+    lastBeat = second;
+    playHeartbeat();
   };
 
   // Primer gesto en cualquier parte de la página. El botón de sonido se

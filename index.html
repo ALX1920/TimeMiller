@@ -26,8 +26,8 @@
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%8C%9B%EF%B8%8F%3C/text%3E%3C/svg%3E">
 
-  <script src="js/start.js?v=b6055333"></script>
-  <link rel="stylesheet" href="styles/main.css?v=ee2d5bfa">
+  <script src="js/start.js?v=f4eb05e6"></script>
+  <link rel="stylesheet" href="styles/main.css?v=f4a644a1">
 </head>
 <body>
 
@@ -55,7 +55,9 @@
     </div>
 
     <!-- Los muestra el JavaScript de cada función -->
+    <p id="look-hint" class="look-hint">Mueve el mouse o arrastra para mirar alrededor</p>
     <div class="controls">
+      <button id="clock-toggle" class="control" type="button" aria-expanded="false" aria-controls="main" hidden><span id="clock-action">Abrir reloj</span><span id="mini-clock" class="mini-clock" aria-hidden="true"></span></button>
       <button id="invert-toggle" class="control" type="button" aria-pressed="false" hidden>Invertir tiempo</button>
       <button id="sound-toggle" class="control" type="button" aria-pressed="false" hidden>Sonido</button>
       <button id="motion-toggle" class="control" type="button" aria-pressed="false" hidden>Movimiento</button>
@@ -67,6 +69,10 @@
     <noscript>
       <p class="panel">Este reloj necesita JavaScript para funcionar.</p>
     </noscript>
+
+    <div class="screen-bar">
+      <button id="clock-close" class="control" type="button">Cerrar pantalla</button>
+    </div>
 
     <section id="earth-panel" class="panel" aria-labelledby="earth-heading">
       <h2 id="earth-heading">Tiempo transcurrido en la Tierra</h2>
@@ -121,12 +127,13 @@
   </main>
 
   <script src="js/time.js?v=42a7ab71"></script>
-  <script src="js/blackhole.js?v=6b65f82f"></script>
-  <script src="js/cabin.js?v=cdb58f50"></script>
-  <script src="js/motion.js?v=c98be8bc"></script>
-  <script src="js/sound.js?v=34669cde"></script>
+  <script src="js/blackhole.js?v=c96e0ab4"></script>
+  <script src="js/cabin.js?v=cc827023"></script>
+  <script src="js/look.js?v=28935cd4"></script>
+  <script src="js/motion.js?v=fe594c92"></script>
+  <script src="js/sound.js?v=2ec7a4f3"></script>
   <script src="js/personal.js?v=5e60134d"></script>
   <script src="js/card.js?v=143cdbd0"></script>
-  <script src="js/script.js?v=4945fe4e"></script>
+  <script src="js/script.js?v=6d3ed047"></script>
 </body>
 </html>

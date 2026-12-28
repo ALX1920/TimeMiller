@@ -5,13 +5,15 @@
 // guarda; durante la llegada se dibuja encima la compuerta que se abre.
 // =========================================================
 
-// Devuelve { resize, still, arrive }.
+// Devuelve { resize, still, arrive }. La cabina se dibuja algo más grande que la
+// pantalla (margin), para poder desplazarla al mirar hacia los lados.
 function createCabin(canvas) {
   const ctx = canvas.getContext("2d");
   const picture = document.createElement("canvas"); // la cabina ya dibujada
   let width = 0;
   let height = 0;
   let ratio = 1;
+  let margin = { x: 0, y: 0 };
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const ease = (from, to, value) => {
@@ -53,8 +55,8 @@ function createCabin(canvas) {
       const bottomX = width / 2 + sign * Math.min(560, width / 2 - 40);
       c.fillStyle = metal(c, topX - 12, 0, topX + 12, 0);
       c.beginPath();
-      c.moveTo(topX - 8, 0);
-      c.lineTo(topX + 8, 0);
+      c.moveTo(topX - 8, -margin.y);
+      c.lineTo(topX + 8, -margin.y);
       c.lineTo(bottomX + 13, bottom + 4);
       c.lineTo(bottomX - 13, bottom + 4);
       c.fill();
@@ -62,7 +64,7 @@ function createCabin(canvas) {
       c.strokeStyle = "rgba(255, 176, 104, 0.4)";
       c.lineWidth = 1.2;
       c.beginPath();
-      c.moveTo(topX + 8, 0);
+      c.moveTo(topX + 8, -margin.y);
       c.lineTo(bottomX + 13, bottom + 4);
       c.stroke();
     }
@@ -108,14 +110,14 @@ function createCabin(canvas) {
   }
 
   function paintCabin() {
-    picture.width = canvas.width;
-    picture.height = canvas.height;
+    picture.width = (width + margin.x * 2) * ratio;
+    picture.height = (height + margin.y * 2) * ratio;
     const c = picture.getContext("2d");
-    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.setTransform(ratio, 0, 0, ratio, margin.x * ratio, margin.y * ratio);
 
     c.fillStyle = metal(c, 0, 0, width, height);
     c.beginPath();
-    c.rect(0, 0, width, height);
+    c.rect(-margin.x, -margin.y, width + margin.x * 2, height + margin.y * 2);
     const bottom = windowPath(c);
     c.fill("evenodd");
 
@@ -217,9 +219,22 @@ function createCabin(canvas) {
     ctx.clearRect(0, 0, width, height);
   }
 
-  function still() {
+  function place(scale, look) {
+    const w = (width + margin.x * 2) * scale;
+    const h = (height + margin.y * 2) * scale;
+    ctx.drawImage(
+      picture,
+      (width - w) / 2 - look.x * margin.x,
+      (height - h) / 2 - look.y * margin.y,
+      w,
+      h,
+    );
+  }
+
+  // La cabina quieta, vista según hacia dónde se mira (look.js)
+  function still(look) {
     clear();
-    ctx.drawImage(picture, 0, 0, width, height);
+    place(1, look);
   }
 
   return {
@@ -229,8 +244,8 @@ function createCabin(canvas) {
       ratio = newRatio;
       canvas.width = width * ratio;
       canvas.height = height * ratio;
+      margin = { x: Math.max(24, width * 0.07), y: height * 0.06 };
       paintCabin();
-      still();
     },
 
     still,
@@ -241,9 +256,7 @@ function createCabin(canvas) {
       const hatch = ease(0.3, 0.64, progress);
       const gap = ease(0.68, 0.92, progress);
       if (hatch >= 1) {
-        const scale = 1 + 0.18 * (1 - ease(0.66, 1, progress));
-        const [w, h] = [width * scale, height * scale];
-        ctx.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h);
+        place(1 + 0.18 * (1 - ease(0.66, 1, progress)), { x: 0, y: 0 });
         // Las luces se encienden al entrar
         ctx.fillStyle = `rgba(3, 4, 8, ${0.75 * (1 - ease(0.72, 0.98, progress))})`;
         ctx.fillRect(0, 0, width, height);

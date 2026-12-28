@@ -17,8 +17,10 @@
     refresh();
   });
   const cabin = createCabin(document.getElementById("cabin"));
+  const look = createLook(refresh);
 
   const ARRIVAL_MS = 4200;
+  const BASE_ZOOM = 1.2; // deja foto de sobra a los lados para poder mirar
   const PLANET_ZOOM = 55; // aumento con el que el planeta llena la ventana
 
   // Las olas de Miller son enormes y lentas: tres capas con distinto ritmo
@@ -39,7 +41,7 @@
   let place = 0; // dónde estamos: 0 en el espacio, 1 en Miller
   let travel = null; // viaje en curso: { start, duration, from }
   let arrival = null; // llegada a la nave: { start }, con start null si aún espera
-  let visible = { x: 0, y: 0, half: 0 }; // lo que se ve de la foto, en sus píxeles
+  let visible = { x: 0, y: 0, half: 0, scale: 1 }; // lo que se ve de la foto, en sus píxeles
 
   // Distancia desde el horizonte hasta la esquina más lejana de la pantalla
   function reach() {
@@ -57,7 +59,7 @@
       horizon: horizon * scale,
     };
     const half = width / scale / 2;
-    visible = { x: half + (imageWidth - half * 2) * focus, y: imageHeight / 2, half };
+    visible = { x: half + (imageWidth - half * 2) * focus, y: imageHeight / 2, half, scale };
   }
 
   function createParticle() {
@@ -98,9 +100,23 @@
     return travel.from + (place - travel.from) * smooth(progress);
   }
 
+  // Punto de la foto que queda en el centro según hacia dónde se mira, sin
+  // salirse de ella (a la izquierda un poco sí: ahí se refleja el cielo)
+  function lookedPoint() {
+    const { imageWidth } = BLACK_HOLE;
+    const half = visible.half / BASE_ZOOM;
+    const left = Math.min(420, visible.x - half + 120);
+    const right = Math.min(420, imageWidth - visible.x - half);
+    const tall = visible.y - height / visible.scale / 2 / BASE_ZOOM;
+    return {
+      x: visible.x + look.x * (look.x < 0 ? left : right),
+      y: visible.y + look.y * tall,
+    };
+  }
+
   // Encuadre de la cámara para el momento actual (ver blackhole.js)
   function cameraAt(dive, arriving) {
-    const base = { dive, ship: 0, center: visible, half: visible.half };
+    const base = { dive, ship: 0, look, center: visible, half: visible.half };
     if (arriving < 0.64) {
       // Hacia la nave de la foto, hasta que la compuerta tapa la vista
       const zoom = 1.15 * Math.pow(7, smooth(arriving / 0.64));
@@ -108,16 +124,22 @@
     }
     // Hacia el planeta: se acerca y a la vez se centra en la ventana
     const near = smooth(Math.min(1, dive / 0.6));
+    const point = lookedPoint();
+    const away = (1 - near) * BASE_ZOOM;
     const anchor = {
-      x: PLANET.x + (visible.x - PLANET.x) * near,
-      y: PLANET.y + (visible.y - PLANET.y) * near,
+      x: visible.x + (PLANET.x - point.x) * away,
+      y: visible.y + (PLANET.y - point.y) * away,
     };
-    return { ...base, target: PLANET, anchor, zoom: Math.pow(PLANET_ZOOM, near) };
+    const zoom = BASE_ZOOM * Math.pow(PLANET_ZOOM / BASE_ZOOM, near);
+    return { ...base, target: PLANET, anchor, zoom };
   }
 
   // Dibuja la vista una sola vez, para cuando el movimiento está apagado
   function refresh() {
-    if (!root.classList.contains("motion")) drawView(gasSeconds, cameraAt(place, 1));
+    if (root.classList.contains("motion")) return;
+    look.update(Infinity);
+    cabin.still(look);
+    drawView(gasSeconds, cameraAt(place, 1));
   }
 
   // Con la llegada en marcha la página aún no se usa: cualquier gesto la salta
@@ -131,7 +153,7 @@
     if (!arrival) return;
     arrival = null;
     root.classList.remove("arriving");
-    cabin.still();
+    cabin.still(look);
     for (const type of SKIP) window.removeEventListener(type, endArrival);
   }
 
@@ -147,7 +169,10 @@
   }
 
   function drawParticles(time, delta, opacity) {
-    const { x, y, horizon } = hole;
+    const { horizon } = hole;
+    const point = lookedPoint();
+    const x = width / 2 + (BLACK_HOLE.x - point.x) * visible.scale * BASE_ZOOM;
+    const y = height / 2 + (BLACK_HOLE.y - point.y) * visible.scale * BASE_ZOOM;
 
     for (const p of particles) {
       // Cuanto más cerca del agujero negro, más rápido giran y caen
@@ -163,8 +188,8 @@
       ctx.fillStyle = p.warm ? "#ffc680" : "#dfe9ff";
       ctx.beginPath();
       ctx.arc(
-        x + Math.cos(p.angle) * p.radius,
-        y + Math.sin(p.angle) * p.radius,
+        x + Math.cos(p.angle) * p.radius * BASE_ZOOM,
+        y + Math.sin(p.angle) * p.radius * BASE_ZOOM,
         p.size,
         0,
         Math.PI * 2,
@@ -198,7 +223,9 @@
     ctx.clearRect(0, 0, width, height);
     const arriving = arrivalAt(now);
     const dive = diveAt(now);
+    const looking = look.update(delta);
     if (arrival) cabin.arrive(arriving);
+    else cabin.still(look);
 
     // Partículas en el espacio, oleaje en Miller
     const calm = arrival ? 0 : 1;
@@ -206,9 +233,9 @@
     if (dive > 0.8) drawWaves(now / 1000, (dive - 0.8) / 0.2);
 
     // El gas se mueve despacio: con 30 cuadros por segundo basta
-    // (salvo en las escenas, donde se mueve la cámara)
+    // (salvo cuando se mueve la cámara)
     gasSeconds += delta;
-    if (arrival || travel || now - lastGasTime > 30) {
+    if (arrival || travel || looking || now - lastGasTime > 30) {
       lastGasTime = now;
       drawView(gasSeconds, cameraAt(dive, arriving));
     }
@@ -238,6 +265,8 @@
     travel = { start: performance.now(), duration, from: place };
     place = miller ? 1 : 0;
   };
+  // Redibuja tras abrir o cerrar la pantalla, si el movimiento está apagado
+  window.refreshView = refresh;
   window.setPlace = (miller) => {
     place = miller ? 1 : 0;
     refresh();

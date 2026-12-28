@@ -1,0 +1,99 @@
+/* La pantalla del reloj. Cerrada ("clock-closed" en <html>) solo quedan el
+   título y los botones, y se puede mirar alrededor (look.js). */
+main {
+  padding: 14px;
+  border: 1px solid rgba(130, 190, 220, 0.4);
+  border-radius: 18px;
+  background: rgba(5, 8, 13, 0.72);
+  box-shadow: 0 0 40px rgba(80, 150, 190, 0.16);
+}
+
+.screen-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.screen-bar .control {
+  background: rgba(12, 14, 22, 0.94);
+}
+
+.motion main {
+  animation: screen-open 0.4s ease-out;
+}
+
+/* Sin opacidad, como en movimiento.css: si se pausa, el reloj debe verse */
+@keyframes screen-open {
+  from {
+    transform: translateY(40px) scale(0.92, 0.7);
+  }
+}
+
+.mini-clock {
+  margin-left: 8px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #ffd27f;
+}
+
+.look-hint {
+  display: none;
+}
+
+.clock-closed {
+  /* El dedo mueve la vista; los dos dedos siguen ampliando la página */
+  touch-action: pinch-zoom;
+}
+
+.clock-closed body {
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.clock-closed :is(main, .subtitle, .visits-badge) {
+  display: none;
+}
+
+.clock-closed :is(.eyebrow, .look-hint) {
+  opacity: 1;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+}
+
+/* Los botones bajan al tablero de la cabina */
+.clock-closed .controls {
+  position: fixed;
+  right: 12px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 12px;
+  margin: 0;
+}
+
+.clock-closed .control {
+  background: rgba(12, 14, 22, 0.88);
+}
+
+.clock-closed .look-hint {
+  display: block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: #e6ebf5;
+  transition: opacity 0.8s ease;
+}
+
+.clock-closed .look-hint--done {
+  opacity: 0;
+}
+
+/* Sin texto que leer encima, el paisaje se ve casi sin oscurecer */
+.clock-closed body::after {
+  opacity: 0.22;
+}
+
+@media (max-width: 480px) {
+  main {
+    padding: 8px;
+  }
+}
