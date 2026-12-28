@@ -131,6 +131,35 @@ function setInverted(value) {
   render();
 }
 
+// Viaje entre los dos puntos de vista: los paneles se apartan, el agujero
+// negro nos traga y, a mitad de camino, cambia el contenido. Uso temporizadores
+// y no el final de la animación para que siempre termine, aunque el navegador
+// la pause. Con el movimiento apagado, el cambio es inmediato.
+const TRAVEL_MS = 1900;
+let traveling = false;
+
+function travelTo(value) {
+  if (traveling) return;
+  const root = document.documentElement;
+  const direction = value ? 1 : -1;
+  window.bendSound?.(TRAVEL_MS, direction);
+
+  if (!root.classList.contains("motion")) {
+    setInverted(value);
+    return;
+  }
+
+  traveling = true;
+  invertButton.setAttribute("aria-pressed", String(value));
+  root.classList.add("traveling");
+  window.startTravel(TRAVEL_MS, direction);
+  setTimeout(() => setInverted(value), TRAVEL_MS * 0.5);
+  setTimeout(() => {
+    root.classList.remove("traveling");
+    traveling = false;
+  }, TRAVEL_MS * 0.7);
+}
+
 function tick() {
   render();
   // Me alineo con el siguiente cambio de segundo; un setInterval fijo se va
@@ -139,7 +168,7 @@ function tick() {
 }
 
 byId("start-date").textContent = START_LABEL;
-invertButton.addEventListener("click", () => setInverted(!inverted));
+invertButton.addEventListener("click", () => travelTo(!inverted));
 invertButton.hidden = false;
 setInverted(false);
 tick();

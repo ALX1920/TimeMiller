@@ -114,6 +114,18 @@ body::before {
   animation-delay: 0.3s;
 }
 
+.motion main {
+  transition:
+    opacity 0.45s ease,
+    transform 0.6s ease;
+}
+
+/* Viaje a Miller: los paneles se apartan para dejar ver el agujero negro */
+.motion.traveling main {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
 @keyframes space-drift {
   from {
     transform: scale(1) translate(-1.2%, -0.8%);

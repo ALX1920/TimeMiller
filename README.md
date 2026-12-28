@@ -21,7 +21,8 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 - Botón para invertir el tiempo: qué pasaría en la Tierra si estuvieras en Miller
 - Actualización automática, sin recargar
 - Panel tipo HUD/telemetría de nave para mostrar los tiempos
-- Sonido de agujero negro original, sintetizado en el navegador (apagado por defecto)
+- Sonido de agujero negro original, sintetizado en el navegador (activo de entrada; empieza
+  con el primer clic si el navegador lo bloquea)
 - Partículas, oleaje y dígitos animados, con botón para detenerlos; respeta
   `prefers-reduced-motion`
 - Contador de visitantes activo por defecto (badge externo, sin backend propio)

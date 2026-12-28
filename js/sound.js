@@ -5,19 +5,23 @@
 // sonificaciones de agujeros negros: un lamento muy grave que sube y baja,
 // un retumbar de fondo y mucho eco.
 //
-// Empieza siempre apagado: los navegadores exigen un clic para
-// reproducir audio, y nadie espera que una página suene sola.
+// Está activo de entrada, pero los navegadores no dejan sonar una página
+// hasta que la persona la toca: si lo bloquean, empieza con el primer clic,
+// toque o tecla. Quien lo apague lo encontrará apagado la próxima vez.
 // =========================================================
 (() => {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   const button = document.getElementById("sound-toggle");
   if (!AudioContextClass) return; // el botón se queda oculto
 
+  const STORAGE_KEY = "timemiller-sound";
+  const GESTURES = ["pointerup", "click", "keydown"];
   const VOLUME = 0.5;
   const FADE_SECONDS = 2.4;
 
   let audio = null;
   let master = null;
+  let pitch = null; // desplaza a la vez el tono de todas las voces
   let enabled = false;
   let suspendTimer = 0;
 
@@ -63,6 +67,7 @@
     for (const frequency of [41, 41.4, 61.5]) {
       const oscillator = audio.createOscillator();
       oscillator.frequency.value = frequency;
+      pitch.connect(oscillator.detune);
       oscillator.connect(level);
       oscillator.start();
     }
@@ -81,6 +86,7 @@
       oscillator.type = "sawtooth";
       oscillator.frequency.value = frequency;
       modulate(oscillator.detune, rate, 180);
+      pitch.connect(oscillator.detune);
 
       const resonance = audio.createBiquadFilter();
       resonance.type = "lowpass";
@@ -124,6 +130,10 @@
     mix.connect(dry);
     mix.connect(wet);
 
+    pitch = audio.createConstantSource();
+    pitch.offset.value = 0;
+    pitch.start();
+
     startSubBass(dry); // los subgraves van sin eco para que no se embarren
     startMoans(mix);
     startRumble(mix);
@@ -139,7 +149,7 @@
       master = createGain(0, audio.destination);
       startBlackHole();
     }
-    if (enabled) audio.resume();
+    if (enabled && !document.hidden) audio.resume();
 
     // Subo y bajo el volumen poco a poco para evitar chasquidos
     const now = audio.currentTime;
@@ -149,6 +159,58 @@
     if (!enabled) suspendTimer = setTimeout(() => audio.suspend(), FADE_SECONDS * 1000);
   }
 
-  button.addEventListener("click", () => setSound(!enabled));
+  // Al viajar a Miller el tono cae (el tiempo se frena); al volver, sube.
+  // La usa script.js; duration en ms.
+  window.bendSound = (duration, direction) => {
+    if (!enabled) return;
+    const now = audio.currentTime;
+    const seconds = duration / 1000;
+    const cents = direction > 0 ? -1400 : 900;
+    pitch.offset.cancelScheduledValues(now);
+    pitch.offset.setTargetAtTime(cents, now, seconds / 6);
+    pitch.offset.setTargetAtTime(0, now + seconds * 0.55, seconds / 4);
+  };
+
+  // Primer gesto en cualquier parte de la página. El botón de sonido se
+  // encarga de su propio clic; si no, lo encendería y apagaría a la vez.
+  function startOnGesture(event) {
+    if (button.contains(event.target)) return;
+    if (enabled) audio.resume();
+  }
+
+  function stopWaiting() {
+    if (audio.state !== "running") return;
+    for (const type of GESTURES) document.removeEventListener(type, startOnGesture);
+  }
+
+  button.addEventListener("click", () => {
+    // Si el navegador lo tenía bloqueado, este clic es el que lo enciende
+    const blocked = enabled && audio.state !== "running";
+    setSound(blocked || !enabled);
+    try {
+      localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off");
+    } catch {
+      // Sin almacenamiento, la elección dura solo esta visita
+    }
+  });
+
+  // En una pestaña oculta no debe seguir sonando
+  document.addEventListener("visibilitychange", () => {
+    if (!enabled) return;
+    if (document.hidden) audio.suspend();
+    else audio.resume();
+  });
+
+  let saved = null;
+  try {
+    saved = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    // Almacenamiento bloqueado: uso el valor de entrada
+  }
+  if (saved !== "off") {
+    setSound(true);
+    audio.addEventListener("statechange", stopWaiting);
+    for (const type of GESTURES) document.addEventListener(type, startOnGesture);
+  }
   button.hidden = false;
 })();

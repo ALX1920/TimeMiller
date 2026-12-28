@@ -28,6 +28,8 @@
   let frameId = 0;
   let lastTime = 0;
   let lastGasTime = 0;
+  let gasSeconds = 0; // reloj propio del gas, para poder acelerarlo
+  let travel = null; // viaje a Miller en curso: { start, duration, direction }
 
   function savedPreference() {
     try {
@@ -78,14 +80,24 @@
     particles = Array.from({ length: count }, createParticle);
   }
 
-  function drawParticles(time, delta) {
+  // Intensidad del viaje: sube y baja suavemente, de 0 a 1 y otra vez a 0
+  function travelStrength(now) {
+    if (!travel) return 0;
+    const progress = (now - travel.start) / travel.duration;
+    if (progress >= 1) travel = null;
+    return progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) ** 2 : 0;
+  }
+
+  function drawParticles(time, delta, strength) {
     const { x, y, horizon } = hole;
+    const speed = 1 + strength * 30;
 
     for (const p of particles) {
       // Cuanto más cerca del agujero negro, más rápido giran y caen
       const pull = horizon / p.radius;
-      p.angle -= 0.06 * Math.pow(pull, 1.5) * delta;
-      p.radius -= horizon * 0.02 * pull * delta;
+      const turn = 0.06 * Math.pow(pull, 1.5) * speed;
+      p.angle -= turn * delta;
+      p.radius -= horizon * 0.02 * pull * speed * delta;
       if (p.radius < horizon) Object.assign(p, createParticle());
 
       const fade = Math.min(1, (p.radius - horizon) / (horizon * 0.2));
@@ -101,6 +113,15 @@
         Math.PI * 2,
       );
       ctx.fill();
+
+      // En el viaje, cada partícula deja una estela a lo largo de su órbita
+      if (strength > 0.02) {
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.lineWidth = p.size;
+        ctx.beginPath();
+        ctx.arc(x, y, p.radius, p.angle, p.angle + turn * 0.12);
+        ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -126,13 +147,16 @@
     lastTime = now;
 
     ctx.clearRect(0, 0, width, height);
-    drawParticles(now / 1000, delta);
+    const strength = travelStrength(now);
+    drawParticles(now / 1000, delta, strength);
     drawWaves(now / 1000);
 
     // El gas se mueve despacio: con 30 cuadros por segundo basta
-    if (now - lastGasTime > 30) {
+    // (salvo en el viaje, que es rápido)
+    gasSeconds += delta * (1 + strength * 7);
+    if (strength > 0 || now - lastGasTime > 30) {
       lastGasTime = now;
-      drawBlackHole(now / 1000);
+      drawBlackHole(gasSeconds, travel ? strength * travel.direction : 0);
     }
     frameId = requestAnimationFrame(frame);
   }
@@ -141,6 +165,7 @@
     root.classList.toggle("motion", enabled);
     button.setAttribute("aria-pressed", String(enabled));
     cancelAnimationFrame(frameId);
+    travel = null;
 
     if (enabled) {
       lastTime = performance.now();
@@ -149,6 +174,11 @@
       ctx.clearRect(0, 0, width, height);
     }
   }
+
+  // La usa script.js al invertir el tiempo. direction: 1 hacia Miller, -1 de vuelta
+  window.startTravel = (duration, direction) => {
+    travel = { start: performance.now(), duration, direction };
+  };
 
   button.addEventListener("click", () => {
     const enabled = !root.classList.contains("motion");
