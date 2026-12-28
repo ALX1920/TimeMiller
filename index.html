@@ -26,7 +26,7 @@
 
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%8C%9B%EF%B8%8F%3C/text%3E%3C/svg%3E">
 
-  <link rel="stylesheet" href="styles/main.css?v=daff4430">
+  <link rel="stylesheet" href="styles/main.css?v=9f630762">
 </head>
 <body>
 
@@ -87,6 +87,18 @@
         <div id="personal-time" class="time-grid" role="group" aria-labelledby="personal-heading"></div>
       </div>
       <p id="personal-message" class="info-text personal-message" role="status"></p>
+      <!-- Lo maneja card.js -->
+      <div id="card-area" hidden>
+        <button id="card-create" class="control card-create" type="button">Crear tarjeta para compartir</button>
+        <div id="card" class="card" hidden>
+          <canvas id="card-canvas" role="img"></canvas>
+          <div class="controls">
+            <button id="card-share" class="control" type="button" hidden>Compartir</button>
+            <button id="card-download" class="control" type="button">Descargar imagen</button>
+          </div>
+        </div>
+        <p id="card-message" class="info-text card-message" role="status"></p>
+      </div>
       <p id="personal-privacy" class="personal-privacy">Tu fecha no se guarda ni se envía a ningún lado.</p>
     </section>
 
@@ -110,7 +122,8 @@
   <script src="js/blackhole.js?v=36f0c31d"></script>
   <script src="js/motion.js?v=2d864b32"></script>
   <script src="js/sound.js?v=26c64018"></script>
-  <script src="js/personal.js?v=72743503"></script>
+  <script src="js/personal.js?v=5e60134d"></script>
+  <script src="js/card.js?v=143cdbd0"></script>
   <script src="js/script.js?v=adcd0059"></script>
 </body>
 </html>

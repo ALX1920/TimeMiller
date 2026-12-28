@@ -85,7 +85,7 @@ body::before {
   color: #ffd27f;
 }
 
-.control::after {
+.control[aria-pressed]::after {
   content: ": no";
 }
 

@@ -17,7 +17,7 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 - Reloj en vivo del tiempo terrestre (años, meses, días, horas, min, seg)
 - Reloj en vivo del tiempo equivalente en Miller
 - "Tu tiempo en Miller": cuánto has vivido allá según tu fecha de nacimiento,
-  sin guardar ni enviar el dato
+  sin guardar ni enviar el dato, y una tarjeta con el resultado para compartir
 - Botón para invertir el tiempo: qué pasaría en la Tierra si estuvieras en Miller
 - Actualización automática, sin recargar
 - Panel tipo HUD/telemetría de nave para mostrar los tiempos
@@ -38,6 +38,7 @@ timemiller/
 │   ├── motion.js                # partículas, oleaje y botón de movimiento
 │   ├── sound.js                 # sonido del agujero negro, sintetizado
 │   ├── personal.js              # "Tu tiempo en Miller"
+│   ├── card.js                  # tarjeta para compartir
 │   └── script.js                # interfaz del reloj
 ├── scripts/
 │   └── version.js               # versiones de JS y CSS contra la caché

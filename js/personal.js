@@ -60,6 +60,8 @@ function updateBirthDate() {
     personalMessage.textContent = typed ? `Elige una fecha entre ${FIRST_BIRTH_YEAR} y hoy.` : "";
   }
   personalResult.hidden = !valid;
+  document.getElementById("card-area").hidden = !valid;
+  resetCard(); // en card.js
 }
 
 birthInput.min = `${FIRST_BIRTH_YEAR}-01-01`;
