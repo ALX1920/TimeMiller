@@ -119,6 +119,12 @@ comprueba):
 node scripts/version.js
 ```
 
+## Documentación
+
+- [Resumen del proyecto](documentation/01_Overview.md)
+- [Cómo funciona cada parte](documentation/08_Update2026.md)
+- [Errores, correcciones y cambios](documentation/09_ErroresYCambios.md)
+
 ## Licencia
 
 El código se publica bajo la [licencia MIT](LICENSE).
