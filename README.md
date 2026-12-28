@@ -21,7 +21,8 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 - Botón para invertir el tiempo: qué pasaría en la Tierra si estuvieras en Miller
 - Actualización automática, sin recargar
 - Panel tipo HUD/telemetría de nave para mostrar los tiempos
-- Sonido de agujero negro original, sintetizado en el navegador (activo de entrada; empieza
+- Sonido original, sintetizado en el navegador: el agujero negro y, en Miller, agua
+  y un clic por segundo (activo de entrada; empieza
   con el primer clic si el navegador lo bloquea)
 - Todo se ve desde la cabina de una nave: al abrir la página llegas a ella, y al
   invertir el tiempo entras en el planeta de Miller
@@ -41,7 +42,7 @@ timemiller/
 │   ├── blackhole.js             # vista de la ventana: Gargantúa y Miller (WebGL)
 │   ├── cabin.js                 # cabina y compuerta de la nave
 │   ├── motion.js                # cámara, partículas, oleaje y botón
-│   ├── sound.js                 # sonido del agujero negro, sintetizado
+│   ├── sound.js                 # sonido de Gargantúa y de Miller, sintetizado
 │   ├── personal.js              # "Tu tiempo en Miller"
 │   ├── card.js                  # tarjeta para compartir
 │   └── script.js                # interfaz del reloj

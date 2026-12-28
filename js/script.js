@@ -141,9 +141,10 @@ let traveling = false;
 function travelTo(value) {
   if (traveling) return;
   const root = document.documentElement;
-  window.bendSound?.(TRAVEL_MS, value ? 1 : -1);
+  const animated = root.classList.contains("motion");
+  window.changeSoundScene?.(value, animated ? TRAVEL_MS : 1200);
 
-  if (!root.classList.contains("motion")) {
+  if (!animated) {
     window.setPlace(value);
     setInverted(value);
     return;
@@ -162,6 +163,7 @@ function travelTo(value) {
 
 function tick() {
   render();
+  window.clickSecond?.();
   // Me alineo con el siguiente cambio de segundo; un setInterval fijo se va
   // desfasando y termina saltándose segundos.
   setTimeout(tick, 1000 - (Date.now() % 1000));
