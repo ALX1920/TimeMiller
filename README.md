@@ -23,6 +23,8 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 - Panel tipo HUD/telemetría de nave para mostrar los tiempos
 - Sonido de agujero negro original, sintetizado en el navegador (activo de entrada; empieza
   con el primer clic si el navegador lo bloquea)
+- Todo se ve desde la cabina de una nave: al abrir la página llegas a ella, y al
+  invertir el tiempo entras en el planeta de Miller
 - Partículas, oleaje y dígitos animados, con botón para detenerlos; respeta
   `prefers-reduced-motion`
 - Contador de visitantes activo por defecto (badge externo, sin backend propio)
@@ -34,9 +36,11 @@ La página se actualiza cada segundo y no requiere mantenimiento.
 timemiller/
 ├── index.html
 ├── js/
+│   ├── start.js                 # decide si hay movimiento antes de pintar
 │   ├── time.js                  # cálculo de tiempo (funciones puras)
-│   ├── blackhole.js             # gas de Gargantúa en movimiento (WebGL)
-│   ├── motion.js                # partículas, oleaje y botón de movimiento
+│   ├── blackhole.js             # vista de la ventana: Gargantúa y Miller (WebGL)
+│   ├── cabin.js                 # cabina y compuerta de la nave
+│   ├── motion.js                # cámara, partículas, oleaje y botón
 │   ├── sound.js                 # sonido del agujero negro, sintetizado
 │   ├── personal.js              # "Tu tiempo en Miller"
 │   ├── card.js                  # tarjeta para compartir
@@ -54,7 +58,8 @@ timemiller/
 │       ├── secciones.css
 │       ├── reloj.css
 │       ├── personal.css
-│       └── movimiento.css
+│       ├── movimiento.css
+│       └── cabina.css
 ├── img/
 │   ├── gargantua.png            # original
 │   ├── gargantua.webp           # fondo del sitio (versión ligera)

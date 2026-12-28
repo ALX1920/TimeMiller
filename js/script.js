@@ -131,20 +131,20 @@ function setInverted(value) {
   render();
 }
 
-// Viaje entre los dos puntos de vista: los paneles se apartan, el agujero
-// negro nos traga y, a mitad de camino, cambia el contenido. Uso temporizadores
+// Viaje entre los dos puntos de vista: los paneles se apartan, la nave entra
+// en el planeta de Miller (o sale de él) y, entre las nubes, cambia el contenido. Uso temporizadores
 // y no el final de la animación para que siempre termine, aunque el navegador
 // la pause. Con el movimiento apagado, el cambio es inmediato.
-const TRAVEL_MS = 1900;
+const TRAVEL_MS = 4200;
 let traveling = false;
 
 function travelTo(value) {
   if (traveling) return;
   const root = document.documentElement;
-  const direction = value ? 1 : -1;
-  window.bendSound?.(TRAVEL_MS, direction);
+  window.bendSound?.(TRAVEL_MS, value ? 1 : -1);
 
   if (!root.classList.contains("motion")) {
+    window.setPlace(value);
     setInverted(value);
     return;
   }
@@ -152,12 +152,12 @@ function travelTo(value) {
   traveling = true;
   invertButton.setAttribute("aria-pressed", String(value));
   root.classList.add("traveling");
-  window.startTravel(TRAVEL_MS, direction);
+  window.startTravel(TRAVEL_MS, value);
   setTimeout(() => setInverted(value), TRAVEL_MS * 0.5);
   setTimeout(() => {
     root.classList.remove("traveling");
     traveling = false;
-  }, TRAVEL_MS * 0.7);
+  }, TRAVEL_MS * 0.85);
 }
 
 function tick() {

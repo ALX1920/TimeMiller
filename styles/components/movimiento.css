@@ -29,12 +29,12 @@ body::before,
 
 body::before {
   content: "";
-  z-index: -3;
+  z-index: -4;
   background: url("../../img/gargantua.webp") var(--focus) center / cover no-repeat;
 }
 
 .black-hole {
-  z-index: -2;
+  z-index: -3;
   max-width: none;
   object-fit: cover;
   object-position: var(--focus) center;
@@ -47,7 +47,17 @@ body::before {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  /* Degradado oscuro sobre la imagen para que el texto tenga contraste real */
+}
+
+/* Degradado oscuro sobre la imagen para que el texto tenga contraste real. Se
+   aclara durante las escenas de cabina.css. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
   background: linear-gradient(
     180deg,
     rgba(6, 7, 12, 0.82) 0%,
@@ -112,18 +122,6 @@ body::before {
 
 .motion .panel--meta {
   animation-delay: 0.3s;
-}
-
-.motion main {
-  transition:
-    opacity 0.45s ease,
-    transform 0.6s ease;
-}
-
-/* Viaje a Miller: los paneles se apartan para dejar ver el agujero negro */
-.motion.traveling main {
-  opacity: 0;
-  transform: scale(0.9);
 }
 
 @keyframes space-drift {

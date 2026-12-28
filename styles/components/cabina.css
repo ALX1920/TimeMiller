@@ -1,0 +1,55 @@
+/* La cabina de la nave (cabin.js) y las escenas de entrada: la llegada a la
+   nave ("arriving") y el viaje a Miller ("traveling"). */
+.cabin {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.motion header,
+.motion main {
+  transition:
+    opacity 0.45s ease,
+    transform 0.6s ease;
+}
+
+/* En las dos escenas el reloj se aparta y la vista queda despejada */
+.motion.traveling :is(header, main),
+.motion.arriving :is(header, main) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.motion.traveling main,
+.motion.arriving main {
+  transform: scale(0.94);
+}
+
+.motion.traveling body::after,
+.motion.arriving body::after {
+  opacity: 0.12;
+}
+
+/* La nave tiembla al atravesar la atmósfera */
+.motion.traveling .cabin {
+  animation: cabin-shake 0.42s linear 7;
+}
+
+@keyframes cabin-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate(2px, -2px) scale(1.006);
+  }
+  45% {
+    transform: translate(-3px, 1px) scale(1.006);
+  }
+  70% {
+    transform: translate(1px, 3px) scale(1.006);
+  }
+}

@@ -1,10 +1,10 @@
 // =========================================================
-// TimeMiller — movimiento: partículas que caen hacia Gargantúa y
-// oleaje del planeta de Miller, dibujados en un canvas de fondo. El gas
-// del agujero negro lo dibuja blackhole.js.
+// TimeMiller — movimiento y cámara: partículas que caen hacia Gargantúa,
+// oleaje de Miller, la llegada a la nave y el viaje al planeta. Lo que se ve
+// por la ventana lo dibuja blackhole.js; la cabina, cabin.js.
 //
 // La clase "motion" en <html> es el único interruptor: la usan las
-// animaciones CSS, los dígitos (script.js) y este archivo.
+// animaciones CSS, los dígitos (script.js) y este archivo. La pone start.js.
 // =========================================================
 (() => {
   const STORAGE_KEY = "timemiller-motion";
@@ -12,7 +12,14 @@
   const button = document.getElementById("motion-toggle");
   const canvas = document.getElementById("space");
   const ctx = canvas.getContext("2d");
-  const drawBlackHole = createBlackHole(document.getElementById("black-hole"));
+  const drawView = createBlackHole(document.getElementById("black-hole"), () => {
+    if (arrival) beginArrival();
+    refresh();
+  });
+  const cabin = createCabin(document.getElementById("cabin"));
+
+  const ARRIVAL_MS = 4200;
+  const PLANET_ZOOM = 55; // aumento con el que el planeta llena la ventana
 
   // Las olas de Miller son enormes y lentas: tres capas con distinto ritmo
   const WAVES = [
@@ -29,15 +36,10 @@
   let lastTime = 0;
   let lastGasTime = 0;
   let gasSeconds = 0; // reloj propio del gas, para poder acelerarlo
-  let travel = null; // viaje a Miller en curso: { start, duration, direction }
-
-  function savedPreference() {
-    try {
-      return localStorage.getItem(STORAGE_KEY);
-    } catch {
-      return null; // almacenamiento bloqueado: uso la preferencia del sistema
-    }
-  }
+  let place = 0; // dónde estamos: 0 en el espacio, 1 en Miller
+  let travel = null; // viaje en curso: { start, duration, from }
+  let arrival = null; // llegada a la nave: { start }, con start null si aún espera
+  let visible = { x: 0, y: 0, half: 0 }; // lo que se ve de la foto, en sus píxeles
 
   // Distancia desde el horizonte hasta la esquina más lejana de la pantalla
   function reach() {
@@ -54,6 +56,8 @@
       y: (height - imageHeight * scale) / 2 + y * scale,
       horizon: horizon * scale,
     };
+    const half = width / scale / 2;
+    visible = { x: half + (imageWidth - half * 2) * focus, y: imageHeight / 2, half };
   }
 
   function createParticle() {
@@ -75,34 +79,87 @@
     canvas.height = height * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
+    cabin.resize(width, height, ratio);
     locateHole();
     const count = Math.min(260, Math.round((width * height) / 4500));
     particles = Array.from({ length: count }, createParticle);
   }
 
-  // Intensidad del viaje: sube y baja suavemente, de 0 a 1 y otra vez a 0
-  function travelStrength(now) {
-    if (!travel) return 0;
-    const progress = (now - travel.start) / travel.duration;
-    if (progress >= 1) travel = null;
-    return progress > 0 && progress < 1 ? Math.sin(progress * Math.PI) ** 2 : 0;
+  const smooth = (t) => t * t * (3 - 2 * t);
+
+  // Avance del viaje: 0 en el espacio, 1 en Miller
+  function diveAt(now) {
+    if (!travel) return place;
+    const progress = Math.max(0, (now - travel.start) / travel.duration);
+    if (progress >= 1) {
+      travel = null;
+      return place;
+    }
+    return travel.from + (place - travel.from) * smooth(progress);
   }
 
-  function drawParticles(time, delta, strength) {
+  // Encuadre de la cámara para el momento actual (ver blackhole.js)
+  function cameraAt(dive, arriving) {
+    const base = { dive, ship: 0, center: visible, half: visible.half };
+    if (arriving < 0.64) {
+      // Hacia la nave de la foto, hasta que la compuerta tapa la vista
+      const zoom = 1.15 * Math.pow(7, smooth(arriving / 0.64));
+      return { ...base, target: SHIP, anchor: visible, zoom, ship: 1 };
+    }
+    // Hacia el planeta: se acerca y a la vez se centra en la ventana
+    const near = smooth(Math.min(1, dive / 0.6));
+    const anchor = {
+      x: PLANET.x + (visible.x - PLANET.x) * near,
+      y: PLANET.y + (visible.y - PLANET.y) * near,
+    };
+    return { ...base, target: PLANET, anchor, zoom: Math.pow(PLANET_ZOOM, near) };
+  }
+
+  // Dibuja la vista una sola vez, para cuando el movimiento está apagado
+  function refresh() {
+    if (!root.classList.contains("motion")) drawView(gasSeconds, cameraAt(place, 1));
+  }
+
+  // Con la llegada en marcha la página aún no se usa: cualquier gesto la salta
+  const SKIP = ["pointerdown", "keydown", "wheel"];
+
+  function beginArrival() {
+    if (arrival && arrival.start === null) arrival.start = performance.now();
+  }
+
+  function endArrival() {
+    if (!arrival) return;
+    arrival = null;
+    root.classList.remove("arriving");
+    cabin.still();
+    for (const type of SKIP) window.removeEventListener(type, endArrival);
+  }
+
+  function arrivalAt(now) {
+    if (!arrival) return 1;
+    if (arrival.start === null) return 0;
+    const progress = Math.max(0, (now - arrival.start) / ARRIVAL_MS);
+    // El reloj entra mientras termina de abrirse la compuerta
+    if (progress > 0.86) root.classList.remove("arriving");
+    if (progress < 1) return progress;
+    endArrival();
+    return 1;
+  }
+
+  function drawParticles(time, delta, opacity) {
     const { x, y, horizon } = hole;
-    const speed = 1 + strength * 30;
 
     for (const p of particles) {
       // Cuanto más cerca del agujero negro, más rápido giran y caen
       const pull = horizon / p.radius;
-      const turn = 0.06 * Math.pow(pull, 1.5) * speed;
+      const turn = 0.06 * Math.pow(pull, 1.5);
       p.angle -= turn * delta;
-      p.radius -= horizon * 0.02 * pull * speed * delta;
+      p.radius -= horizon * 0.02 * pull * delta;
       if (p.radius < horizon) Object.assign(p, createParticle());
 
       const fade = Math.min(1, (p.radius - horizon) / (horizon * 0.2));
       const twinkle = 0.75 + 0.25 * Math.sin(time * 1.5 + p.phase);
-      ctx.globalAlpha = Math.max(0, p.alpha * fade * twinkle);
+      ctx.globalAlpha = Math.max(0, p.alpha * fade * twinkle * opacity);
       ctx.fillStyle = p.warm ? "#ffc680" : "#dfe9ff";
       ctx.beginPath();
       ctx.arc(
@@ -113,20 +170,12 @@
         Math.PI * 2,
       );
       ctx.fill();
-
-      // En el viaje, cada partícula deja una estela a lo largo de su órbita
-      if (strength > 0.02) {
-        ctx.strokeStyle = ctx.fillStyle;
-        ctx.lineWidth = p.size;
-        ctx.beginPath();
-        ctx.arc(x, y, p.radius, p.angle, p.angle + turn * 0.12);
-        ctx.stroke();
-      }
     }
     ctx.globalAlpha = 1;
   }
 
-  function drawWaves(time) {
+  function drawWaves(time, opacity) {
+    ctx.globalAlpha = opacity;
     for (const wave of WAVES) {
       ctx.fillStyle = wave.color;
       ctx.beginPath();
@@ -147,16 +196,21 @@
     lastTime = now;
 
     ctx.clearRect(0, 0, width, height);
-    const strength = travelStrength(now);
-    drawParticles(now / 1000, delta, strength);
-    drawWaves(now / 1000);
+    const arriving = arrivalAt(now);
+    const dive = diveAt(now);
+    if (arrival) cabin.arrive(arriving);
+
+    // Partículas en el espacio, oleaje en Miller
+    const calm = arrival ? 0 : 1;
+    if (dive < 0.3) drawParticles(now / 1000, delta, calm * (1 - dive / 0.3));
+    if (dive > 0.8) drawWaves(now / 1000, (dive - 0.8) / 0.2);
 
     // El gas se mueve despacio: con 30 cuadros por segundo basta
-    // (salvo en el viaje, que es rápido)
-    gasSeconds += delta * (1 + strength * 7);
-    if (strength > 0 || now - lastGasTime > 30) {
+    // (salvo en las escenas, donde se mueve la cámara)
+    gasSeconds += delta;
+    if (arrival || travel || now - lastGasTime > 30) {
       lastGasTime = now;
-      drawBlackHole(gasSeconds, travel ? strength * travel.direction : 0);
+      drawView(gasSeconds, cameraAt(dive, arriving));
     }
     frameId = requestAnimationFrame(frame);
   }
@@ -171,13 +225,22 @@
       lastTime = performance.now();
       frameId = requestAnimationFrame(frame);
     } else {
+      endArrival();
       ctx.clearRect(0, 0, width, height);
+      refresh();
     }
   }
 
-  // La usa script.js al invertir el tiempo. direction: 1 hacia Miller, -1 de vuelta
-  window.startTravel = (duration, direction) => {
-    travel = { start: performance.now(), duration, direction };
+  // Las usa script.js al invertir el tiempo; miller: true si vamos hacia allá.
+  // startTravel hace el viaje y setPlace cambia de sitio sin animación.
+  window.startTravel = (duration, miller) => {
+    endArrival();
+    travel = { start: performance.now(), duration, from: place };
+    place = miller ? 1 : 0;
+  };
+  window.setPlace = (miller) => {
+    place = miller ? 1 : 0;
+    refresh();
   };
 
   button.addEventListener("click", () => {
@@ -193,13 +256,18 @@
   // En móvil la barra del navegador cambia solo el alto al hacer scroll:
   // ignoro esos cambios pequeños para no reiniciar las partículas.
   window.addEventListener("resize", () => {
-    if (window.innerWidth !== width || Math.abs(window.innerHeight - height) > 120) resize();
+    if (window.innerWidth === width && Math.abs(window.innerHeight - height) <= 120) return;
+    resize();
+    refresh();
   });
 
-  // Lo que elija la persona manda; si no ha elegido, respeto su sistema
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const saved = savedPreference();
+  if (root.classList.contains("arriving")) {
+    arrival = { start: null };
+    // Espero a la foto, pero no mucho: sin ella la escena funciona igual
+    setTimeout(beginArrival, 1500);
+    for (const type of SKIP) window.addEventListener(type, endArrival, { passive: true });
+  }
   resize();
-  setMotion(saved ? saved === "on" : !reduced);
+  setMotion(root.classList.contains("motion"));
   button.hidden = false;
 })();
