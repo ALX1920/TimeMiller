@@ -7,10 +7,10 @@
    /styles/components/ y lo importo aquí.
    ========================================================= */
 
-@import url("components/reset.css");
-@import url("components/layout.css");
-@import url("components/header.css");
-@import url("components/secciones.css");
-@import url("components/reloj.css");
-@import url("components/personal.css");
-@import url("components/movimiento.css");
+@import url("components/reset.css?v=59e8fc2d");
+@import url("components/layout.css?v=3476f5d0");
+@import url("components/header.css?v=02ca7b4b");
+@import url("components/secciones.css?v=adbf4907");
+@import url("components/reloj.css?v=2cfb73d5");
+@import url("components/personal.css?v=ce6df13f");
+@import url("components/movimiento.css?v=a7ba544c");

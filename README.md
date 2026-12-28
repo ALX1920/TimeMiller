@@ -39,6 +39,8 @@ timemiller/
 │   ├── sound.js                 # sonido del agujero negro, sintetizado
 │   ├── personal.js              # "Tu tiempo en Miller"
 │   └── script.js                # interfaz del reloj
+├── scripts/
+│   └── version.js               # versiones de JS y CSS contra la caché
 ├── tests/
 │   └── time.test.js             # tests del cálculo de tiempo
 ├── styles/
@@ -92,6 +94,14 @@ Tests del cálculo de tiempo (solo necesitan Node, sin dependencias):
 
 ```bash
 node --test tests/*.test.js
+```
+
+Antes de publicar un cambio en `js/` o `styles/`, actualizo las versiones de los
+archivos para que ningún navegador mezcle los viejos con los nuevos (el CI lo
+comprueba):
+
+```bash
+node scripts/version.js
 ```
 
 ## Licencia

@@ -59,6 +59,8 @@ jobs:
           node-version: "22"
       - name: Verificar sintaxis
         run: for f in js/*.js; do node --check "$f" || exit 1; done
+      - name: Versiones de JS y CSS al día
+        run: node scripts/version.js --check
       - name: Tests del cálculo de tiempo
         run: node --test tests/*.test.js
 
