@@ -67,7 +67,8 @@ timemiller/
 │       └── pantalla.css
 ├── img/
 │   ├── gargantua.png            # original
-│   ├── gargantua.webp           # fondo del sitio (versión ligera)
+│   ├── gargantua.webp           # fondo de la tarjeta para compartir
+│   ├── llegada.webp             # la nave y Gargantúa, al llegar
 │   ├── espacio.webp             # Gargantúa vista desde la nave
 │   ├── miller.webp              # fondo del planeta de Miller
 │   └── og-image.jpg             # imagen al compartir el link

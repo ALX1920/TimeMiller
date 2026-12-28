@@ -21,8 +21,9 @@
   const look = createLook(refresh);
 
   const ARRIVAL_MS = 4200;
-  const BASE_ZOOM = 0.78; // Gargantúa entera, y sitio a los lados para mirar
-  const PLANET_ZOOM = 74; // aumento con el que el planeta llena la ventana
+  const BASE_ZOOM = 0.9; // por la ventana cabe el alto entero de la foto
+  const ARRIVAL_ZOOM = 1.02; // la foto de la llegada, completa
+  const PLANET_ZOOM = 174; // aumento con el que el planeta llena la ventana
 
   // Las olas de Miller son enormes y lentas: tres capas con distinto ritmo
   const WAVES = [
@@ -111,10 +112,9 @@
   // la derecha se sale de la foto: ahí el shader completa a Gargantúa.
   function lookedPoint({ x, y }) {
     const half = visible.half / BASE_ZOOM;
-    const right = Math.min(2380 - half, 1760);
-    const start = Math.min(right - 80, 1440);
-    const end = x < 0 ? Math.max(half, 700) : right;
-    return { x: start + (end - start) * Math.abs(x), y: 490 + y * 60 };
+    const start = Math.max(950, 1290 - half * 0.3);
+    const end = x < 0 ? Math.min(half, 720) : Math.max(1180, 1560 - half * 0.2);
+    return { x: start + (end - start) * Math.abs(x), y: 495 + y * 60 };
   }
 
   // Encuadre de la cámara para el momento actual (ver blackhole.js)
@@ -122,8 +122,14 @@
     const base = { dive, ship: 0, look, center: visible, half: visible.half };
     if (arriving < 0.64) {
       // Hacia la nave de la foto, hasta que la compuerta tapa la vista
-      const zoom = 1.15 * Math.pow(7, smooth(arriving / 0.64));
-      return { ...base, target: SHIP, anchor: visible, zoom, ship: 1 };
+      const near = smooth(arriving / 0.64);
+      const half = visible.half / ARRIVAL_ZOOM;
+      const away = (1 - near) * ARRIVAL_ZOOM;
+      const anchor = {
+        x: visible.x + (SHIP.x - Math.min(SPACE.imageWidth - half - 75, 1290)) * away,
+        y: visible.y + (SHIP.y - SPACE.imageHeight / 2) * away,
+      };
+      return { ...base, target: SHIP, anchor, zoom: ARRIVAL_ZOOM * Math.pow(9, near), ship: 1 };
     }
     // Hacia el planeta: se acerca y a la vez se centra en la ventana
     const near = smooth(Math.min(1, dive / 0.6));

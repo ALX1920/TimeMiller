@@ -30,7 +30,7 @@ body::before,
 body::before {
   content: "";
   z-index: -4;
-  background: url("../../img/gargantua.webp") var(--focus) center / cover no-repeat;
+  background: url("../../img/llegada.webp") var(--focus) center / cover no-repeat;
 }
 
 .black-hole {

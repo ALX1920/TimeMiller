@@ -8,17 +8,17 @@
 // usar la imagen como textura, queda la imagen fija del CSS.
 // =========================================================
 
-// El lienzo y la llegada se miden en los píxeles de gargantua.webp
+// Tamaño del lienzo, en sus propias unidades
 const BLACK_HOLE = { imageWidth: 1536, imageHeight: 1024 };
 
-// El espacio, en los de espacio.webp. x, y y horizon son el centro y el radio
-// de la sombra.
-const SPACE = { imageWidth: 1920, imageHeight: 1080, x: 1690, y: 386, horizon: 361 };
+// El espacio y la llegada se miden en los píxeles de espacio.webp y llegada.webp,
+// que son la misma escena. x, y y horizon: centro y radio de la sombra.
+const SPACE = { imageWidth: 1672, imageHeight: 941, x: 1540, y: 363, horizon: 327 };
 
-// Sitios a los que se puede acercar la cámara, cada uno en su foto. El planeta
-// se dibuja sobre el de la foto, algo mayor, para que gire.
-const PLANET = { x: 833, y: 384, radius: 40 };
-const SHIP = { x: 228, y: 410 };
+// Sitios a los que se puede acercar la cámara. El planeta se dibuja sobre el de
+// la foto, del mismo tamaño, para que gire.
+const PLANET = { x: 730, y: 352, radius: 17 };
+const SHIP = { x: 336, y: 197 };
 
 // Devuelve { draw, lowerQuality }. draw(segundos, vista) no hace nada hasta que
 // las imágenes están listas (entonces se llama a onReady). La vista tiene:
@@ -28,9 +28,9 @@ const SHIP = { x: 228, y: 410 };
 //   look: hacia dónde se mira, de -1 a 1 (en el espacio ya viene en el encuadre)
 //   center, half: centro y media anchura de lo visible, en píxeles de la foto
 function createBlackHole(canvas, onReady) {
-  const PLANET_TURN = 45; // segundos que tarda el planeta en dar una vuelta
+  const PLANET_TURN = 180; // segundos que tarda el planeta en dar una vuelta
   const CYCLE = 8; // segundos que dura cada capa antes de reiniciarse
-  const GAS_CYCLE = 12; // lo mismo, para el gas del espacio (divisor de 3600)
+  const GAS_CYCLE = 5; // lo mismo, para el gas del espacio (divisor de 3600)
 
   const VERTEX = `
     attribute vec2 position;
@@ -64,11 +64,11 @@ function createBlackHole(canvas, onReady) {
     const vec2 SPACE_SIZE = vec2(${SPACE.imageWidth}.0, ${SPACE.imageHeight}.0);
     const vec2 CENTER = vec2(${SPACE.x}.0, ${SPACE.y}.0);
     const float HORIZON = ${SPACE.horizon}.0;
-    const float DISK_TILT = 0.323; // giro del disco en la foto, en radianes
-    const vec2 DISK_AXIS = vec2(0.9483, -0.3174);
-    // El disco se ve 10 grados desde arriba
-    const float TILT_COS = 0.9848;
-    const float TILT_SIN = 0.1736;
+    const float DISK_TILT = 0.262; // giro del disco en la foto, en radianes
+    const vec2 DISK_AXIS = vec2(0.9659, -0.259);
+    // El disco se ve 7 grados desde arriba
+    const float TILT_COS = 0.9925;
+    const float TILT_SIN = 0.1219;
     const float SHADOW = 2.598; // radio de la sombra, en radios de Schwarzschild
 
     float hash(vec2 p) {
@@ -98,16 +98,9 @@ function createBlackHole(canvas, onReady) {
            + 0.08 * noise(p * 8.9 + 41.0);
     }
 
-    // La foto en un punto. Más allá de los bordes se refleja, y ahí tapo la nave
-    // con cielo de al lado para que no salga repetida.
+    // La foto de la llegada, que tiene el mismo encuadre que la del espacio
     vec3 photo(vec2 p) {
-      vec2 q = SIZE - abs(SIZE - abs(p));
-      vec3 color = texture2D(image, q / SIZE).rgb;
-      float hidden = 1.0 - smoothstep(215.0, 275.0, distance(q, vec2(235.0, 410.0)));
-      hidden *= p.x < 0.0 ? 1.0 : 0.0;
-      if (hidden <= 0.0) return color;
-      vec2 sky = vec2(q.x * 0.47 + 470.0, q.y * 0.75 - 20.0);
-      return mix(color, texture2D(image, sky / SIZE).rgb, hidden);
+      return texture2D(image, clamp(p / SPACE_SIZE, 0.001, 0.999)).rgb;
     }
 
     // Dibuja el planeta encima de lo que haya
@@ -134,7 +127,7 @@ function createBlackHole(canvas, onReady) {
         surface = mix(surface, sea, smoothstep(0.08, 0.32, dive));
       }
 
-      float light = smoothstep(-0.12, 0.95, dot(normal, vec3(0.86, -0.08, 0.5)));
+      float light = smoothstep(-0.12, 0.95, dot(normal, vec3(0.9, -0.1, mix(0.2, 0.5, smoothstep(0.05, 0.3, dive)))));
       float rim = smoothstep(0.75, 1.0, r) * smoothstep(0.1, 0.9, d.x) * 0.5;
       vec3 planet = surface * (0.02 + 1.15 * light) + rim * vec3(1.0, 0.9, 0.8);
       return mix(planet, color, smoothstep(1.0 - 0.04 / sqrt(zoom), 1.0, r));
@@ -175,14 +168,14 @@ function createBlackHole(canvas, onReady) {
     // La foto corta a Gargantúa por arriba y por la derecha. Lo que falta sale
     // de su lado izquierdo reflejado, y lo de arriba, alargando los arcos.
     vec3 spacePhoto(vec2 p) {
-      float outside = max(smoothstep(1770.0, 1910.0, p.x), 1.0 - smoothstep(5.0, 90.0, p.y));
+      float outside = max(smoothstep(SPACE_SIZE.x - 140.0, SPACE_SIZE.x - 8.0, p.x), 1.0 - smoothstep(5.0, 90.0, p.y));
       if (outside <= 0.0) return rawSpace(p);
 
       vec2 g = toDisk(p);
       float r = length(g);
       float right = smoothstep(0.3, 1.5, g.x);
       float rise = atan(g.y, abs(g.x)); // altura sobre el disco, en radianes
-      float top = asin(min(1.0, 366.0 / (HORIZON * r))) + DISK_TILT;
+      float top = asin(min(1.0, (CENTER.y - 20.0) / (HORIZON * r))) + DISK_TILT;
       if (r > 1.014 && rise > top) {
         rise = top - (rise - top) * min(1.0, 0.55 * top / max(1.5708 - top, 0.05));
       }
@@ -218,7 +211,7 @@ function createBlackHole(canvas, onReady) {
 
     // Más cerca, más rápido, como en una órbita de verdad (radianes por segundo)
     float orbitSpeed(float radius) {
-      return 0.012 * pow(3.0 / max(radius, 2.0), 1.5);
+      return 0.05 * pow(3.0 / max(radius, 2.0), 1.5);
     }
 
     float strands(vec2 orbit, float s) {
@@ -244,6 +237,8 @@ function createBlackHole(canvas, onReady) {
       float ring = 1.0 - smoothstep(0.05, 0.11, abs(r - 1.0));
       disk *= 1.0 - ring * smoothstep(5.0, 7.0, front.x);
       float halo = smoothstep(1.03, 1.13, r) * (1.0 - smoothstep(11.0, 15.0, back.x));
+      // Alrededor del planeta tampoco: el gas arrastraría el de la foto
+      halo *= smoothstep(25.0, 110.0, distance(p, vec2(${PLANET.x}.0, ${PLANET.y}.0)));
 
       // Justo detrás de la sombra la lente estira tanto la órbita que el gas
       // parecería correr: ahí lo freno
@@ -363,7 +358,7 @@ function createBlackHole(canvas, onReady) {
       float disk = (1.0 - smoothstep(width * 0.5, width * 1.5, abs(across)))
                  * (1.0 - smoothstep(3.0, 4.6, abs(along))) * (1.0 - wave);
       float halo = smoothstep(1.0, 1.12, r) * (1.0 - smoothstep(2.6, 4.2, r)) * (1.0 - wave);
-      float orbit = 0.34 * pow(1.2 / max(r, 0.8), 1.5);
+      float orbit = 0.1 * pow(1.2 / max(r, 0.8), 1.5);
 
       vec3 color = vec3(0.0);
       for (int i = 0; i < 2; i++) {
@@ -372,7 +367,7 @@ function createBlackHole(canvas, onReady) {
         float weight = 1.0 - abs(t) * ${(2 / CYCLE).toFixed(4)};
 
         // El halo gira, el disco corre a lo largo y la espuma cae por la pared
-        float moved = angle - orbit * t * 0.12 * halo;
+        float moved = angle - orbit * t * 0.35 * halo;
         vec2 from = halo > 0.0 ? HOLE + r * HOLE_RADIUS * vec2(-cos(moved), sin(moved)) : p;
         from = mix(from, p - HOLE_DISK * 3.5 * t, disk);
         vec2 fall = vec2(3.0, 7.5) * (0.6 + 0.8 * noise(p * 0.012 + 40.0));
@@ -381,7 +376,7 @@ function createBlackHole(canvas, onReady) {
 
         // Hebras de luz que recorren el gas
         float haloLight = streaks(vec2((turn - orbit * t) * 3.2 + s, r * 24.0));
-        float diskLight = streaks(vec2((along - 0.42 * t) * 1.5 + s, across * 24.0 + 50.0));
+        float diskLight = streaks(vec2((along - 0.12 * t) * 1.5 + s, across * 24.0 + 50.0));
         float gas = max(halo * smoothstep(0.1, 0.45, layer.r), disk);
         vec3 tint = mix(vec3(0.9, 0.82, 0.74), vec3(1.14, 1.12, 1.07), mix(haloLight, diskLight, disk));
         layer *= mix(vec3(1.0), tint, gas);
@@ -524,7 +519,7 @@ function createBlackHole(canvas, onReady) {
       onReady();
     });
   }
-  loadTexture(0, "img/gargantua.webp", firstLoaded);
+  loadTexture(0, "img/llegada.webp", firstLoaded);
   loadTexture(2, "img/espacio.webp", firstLoaded);
 
   canvas.addEventListener("webglcontextlost", () => {
